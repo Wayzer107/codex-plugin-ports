@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 One repository serving as two plugin marketplaces built from Anthropic's `anthropics/claude-plugins-official` (source of record: commit `0412be76f50ab4f4f8abff3753efa9269fbbca5b`):
 
-- **Codex marketplace**: `.agents/plugins/marketplace.json` lists the 16 Codex ports in `plugins/`.
+- **Codex marketplace**: `.agents/plugins/marketplace.json` lists the 19 Codex plugins in `plugins/`.
 - **Claude Code marketplace**: `.claude-plugin/marketplace.json` lists 13 plugins in `claude-plugins/`, which are byte-identical copies of upstream, plus our own Claude Code plugins in `claude-ports/` (currently `project-lsp`). Their entries are upstream's entries with only `source` changed. Never edit files under `claude-plugins/`; re-copy from upstream instead. `claude-code-setup` and `claude-md-management` are deliberately absent because `claude plugin validate` reserves `claude-` names for Anthropic.
 
 There are no package manifests or dependencies: everything runs on Node.js 22+ and the Python 3 standard library.
@@ -18,6 +18,7 @@ node --test                                   # all Node tests (tests/*.test.mjs
 node --test --test-name-pattern="<name>" tests/bridge.test.mjs   # one Node test
 python3 tests/hookify_test.py                 # Hookify tests (unittest)
 python3 tests/hookify_test.py HookifyTest.<test_method>          # one Hookify test
+python3 tests/memory_bank_test.py            # Memory Bank Stop hook tests (unittest)
 node scripts/sync-lsp-plugins.mjs             # regenerate the 12 *-lsp Codex packages
 node scripts/sync-lsp-plugins.mjs --check     # fail if generated packages drifted
 node scripts/build-mcpb.mjs [plugin-name ...] # rebuild dist/mcpb/<name>.mcpb (needs network)
@@ -34,7 +35,7 @@ There is no linter and no CI; the sync `--check`, the tests and `claude plugin v
 - **project-lsp**: a skill (not a server) whose scripts in `plugins/project-lsp/skills/project-lsp/scripts/` detect project languages and enable the matching `*-lsp` ports through the project marketplace; covered by `tests/project-lsp.test.mjs`.
 - **project-lsp for Claude Code** (`claude-ports/project-lsp/`): the port reuses the Codex checker's detection and safe-write code, takes the extension map from the installed `claude-plugins-official` catalog (bundled `assets/languages.json` as fallback), writes `enabledPlugins` to the project's `.claude/settings.json` and tracks what it manages in `.claude/project-lsp.json`. A plugin SessionStart hook runs it with `--hook`; tests in `tests/claude-project-lsp.test.mjs`. Project `true` overrides a user-scope `false`.
 - **MCPB bundles**: `scripts/build-mcpb.mjs` wraps each LSP package's `server/` with a generated `manifest.json` into `dist/mcpb/` (committed on purpose, not gitignored). Rebuild after bridge changes; the sync check does not detect stale bundles.
-- **Project MCP servers**: `.mcp.json` runs the 12 LSP bridges from `plugins/<name>-lsp/server/` for Claude Code itself (via `${CLAUDE_PROJECT_DIR:-.}`). `enableAllProjectMcpServers` in `.claude/settings.json` only takes effect once the project is trusted; otherwise approve the servers once or set the flag in user settings. Regenerate `.mcp.json` by hand if LSP packages are added.
+- **Project MCP servers**: `.mcp.json` runs the 12 LSP bridges from `plugins/<name>-lsp/server/` for Claude Code itself (via `${CLAUDE_PROJECT_DIR:-.}`), plus the public OpenAI Developer Docs server (`openaiDeveloperDocs`, HTTP, no auth) for verifying OpenAI and Codex guidance. `enableAllProjectMcpServers` in `.claude/settings.json` only takes effect once the project is trusted; otherwise approve the servers once or set the flag in user settings. Edit `.mcp.json` by hand if LSP packages are added, keeping the docs entry.
 - **The Codex marketplace file is hand-edited**: adding a plugin means updating `.agents/plugins/marketplace.json` and the README tables yourself.
 
 ## Session hooks

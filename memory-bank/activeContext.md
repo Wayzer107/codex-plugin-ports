@@ -4,6 +4,10 @@
 OpenAI Docs and Ultrapowers Dev are listed in the Codex marketplace.
 
 ## Recent Changes
+- Model references on the Codex side now use current OpenAI models: Ultrapowers Dev examples use `gpt-6-luna` (`1.2.0+codex.7`); OpenAI Docs (`0.2.0`) has a refreshed model map, GPT-6.2 upgrade guide and GPT-6.2 prompting guide, and defaults to `gpt-6.2-sol` (Astra only on explicit request, at the user's cost preference).
+- Hookify `0.1.1` applies Codex's `Edit`/`Write` → `apply_patch` matcher aliases and accepts `new_string`/`old_string`; Memory Bank `0.1.2` ignores `.codex/`. Both hooks' `commandWindows` now let Python read `PLUGIN_ROOT` (`python -I -c ... runpy`), so they no longer depend on PowerShell syntax.
+- Verified against the Agent Plugins schemas: `${PLUGIN_ROOT}` in `mcp.json` `cwd` is allowed by the spec. Not yet runtime-tested in Codex; neither are the new Windows hook commands on Windows.
+- Registered the OpenAI Developer Docs MCP server (`openaiDeveloperDocs`, `https://developers.openai.com/mcp`) in `.mcp.json` for Claude Code; verified it connects when project servers are approved. `AGENTS.md` already covers the Codex registration.
 - Updated `AGENTS.md` to require committing, pushing, and merging each new plugin addition into `main`.
 - Added `openai-docs@codex-plugin-ports` at `0.1.0` with the curated OpenAI Docs skill and the public Developer Docs MCP server. The package uses the bundled connection and supports HTTP proxies in the model metadata helper.
 - Added `ultrapowers-dev@codex-plugin-ports` at `1.2.0+codex.2`. Scoped browser authentication to a dedicated session, limited fetched design guidelines to review criteria, and updated the installation instructions for this marketplace. Codex installed the plugin and discovered all 55 skills in an isolated profile.

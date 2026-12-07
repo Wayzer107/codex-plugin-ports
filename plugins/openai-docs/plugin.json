@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "openai-docs",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Look up official OpenAI developer documentation, answer Codex questions, and research model selection and migration.",
   "repository": "https://github.com/Wayzer107/codex-plugin-ports",
   "license": "Apache-2.0",
@@ -13,8 +13,8 @@
         "longDescription": "Search and cite official OpenAI developer documentation. Includes the curated OpenAI Docs skill for API reference, Codex questions, model selection, and migration guidance.",
         "category": "Developer Tools",
         "defaultPrompt": "Find the current OpenAI guide for migrating from Chat Completions to the Responses API.",
-        "logo": "skills/openai-docs/assets/openai.png",
-        "composerIcon": "skills/openai-docs/assets/openai.png"
+        "logo": "./skills/openai-docs/assets/openai.png",
+        "composerIcon": "./skills/openai-docs/assets/openai.png"
       }
     }
   }

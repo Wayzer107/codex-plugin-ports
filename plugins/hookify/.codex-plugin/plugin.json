@@ -1,6 +1,6 @@
 {
   "name": "hookify",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Create project-local Markdown rules that warn or block on Codex hook events.",
   "author": {
     "name": "Codex Plugin Ports"

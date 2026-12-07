@@ -75,6 +75,8 @@ from typing import Literal
 from openai import AsyncOpenAI
 from pydantic import BaseModel
 
+MODEL = "gpt-6-luna"
+
 class RiskAssessment(BaseModel):
     level: Literal["low", "high"]
     notes: str
@@ -83,7 +85,8 @@ async def run_dag(request: str) -> str:
     async with AsyncOpenAI() as client:
         async def run_node(instructions: str, prompt: str) -> str:
             response = await client.responses.create(
-                model="gpt-4.1-mini", instructions=instructions, input=prompt,
+                model=MODEL, reasoning={"effort": "none"},
+                instructions=instructions, input=prompt,
             )
             if response.status != "completed" or not response.output_text:
                 raise RuntimeError("A workflow node did not return text.")
@@ -95,7 +98,7 @@ async def run_dag(request: str) -> str:
         summary, assessment = await asyncio.gather(
             run_node("Summarize the key points.", context),
             client.responses.parse(
-                model="gpt-4.1-mini", instructions="Assess operational risk.",
+                model=MODEL, instructions="Assess operational risk.",
                 input=context, text_format=RiskAssessment,
             ),
         )

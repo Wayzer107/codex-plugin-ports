@@ -95,6 +95,10 @@
         "${CLAUDE_PROJECT_DIR:-.}/plugins/typescript-lsp/server/bridge.mjs",
         "${CLAUDE_PROJECT_DIR:-.}/plugins/typescript-lsp/server/profile.json"
       ]
+    },
+    "openaiDeveloperDocs": {
+      "type": "http",
+      "url": "https://developers.openai.com/mcp"
     }
   }
 }

@@ -169,4 +169,4 @@ Apply edits only when the user's request or existing authorization covers them. 
 
 ## Codex Stop reminder
 
-The plugin's Stop hook checks whether regular project files are newer than the latest Markdown file in `memory-bank/`. If it blocks, update `activeContext.md` and `progress.md` with the work that triggered the reminder, then finish. The hook checks modification times only; it does not read project file contents.
+The plugin's Stop hook checks whether project files changed after the latest memory bank update. In a Git project it uses local changes and commits since `memory-bank/` last changed; elsewhere it compares modification times. If it blocks, update `activeContext.md` and `progress.md` with the work that triggered the reminder, then finish. The hook does not read project file contents.

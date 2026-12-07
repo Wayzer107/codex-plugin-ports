@@ -7,7 +7,7 @@
           {
             "type": "command",
             "command": "python3 \"${PLUGIN_ROOT}/hooks/run.py\"",
-            "commandWindows": "python \"$env:PLUGIN_ROOT/hooks/run.py\"",
+            "commandWindows": "python -I -c \"import os, runpy; runpy.run_path(os.path.join(os.environ['PLUGIN_ROOT'], 'hooks', 'run.py'), run_name='__main__')\"",
             "timeout": 8
           }
         ]
@@ -19,7 +19,7 @@
           {
             "type": "command",
             "command": "python3 \"${PLUGIN_ROOT}/hooks/run.py\"",
-            "commandWindows": "python \"$env:PLUGIN_ROOT/hooks/run.py\"",
+            "commandWindows": "python -I -c \"import os, runpy; runpy.run_path(os.path.join(os.environ['PLUGIN_ROOT'], 'hooks', 'run.py'), run_name='__main__')\"",
             "timeout": 8
           }
         ]
@@ -31,7 +31,7 @@
           {
             "type": "command",
             "command": "python3 \"${PLUGIN_ROOT}/hooks/run.py\"",
-            "commandWindows": "python \"$env:PLUGIN_ROOT/hooks/run.py\"",
+            "commandWindows": "python -I -c \"import os, runpy; runpy.run_path(os.path.join(os.environ['PLUGIN_ROOT'], 'hooks', 'run.py'), run_name='__main__')\"",
             "timeout": 8
           }
         ]
@@ -43,7 +43,7 @@
           {
             "type": "command",
             "command": "python3 \"${PLUGIN_ROOT}/hooks/run.py\"",
-            "commandWindows": "python \"$env:PLUGIN_ROOT/hooks/run.py\"",
+            "commandWindows": "python -I -c \"import os, runpy; runpy.run_path(os.path.join(os.environ['PLUGIN_ROOT'], 'hooks', 'run.py'), run_name='__main__')\"",
             "timeout": 8
           }
         ]

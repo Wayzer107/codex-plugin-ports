@@ -1,244 +1,98 @@
-GPT-5.5 works best when prompts define the outcome and leave room for the model to choose an efficient solution path. Compared with earlier models, you can often use shorter, more outcome-oriented prompts: describe what good looks like, what constraints matter, what evidence is available, and what the final answer should contain.
+# GPT-6.2 prompting guide
 
-Avoid carrying over every instruction from an older prompt stack. Legacy prompts often over-specify the process because earlier models needed more help staying on track. With GPT-5.5, that can add noise, narrow the model's search space, or lead to overly mechanical answers.
+## Retrieve the live GPT-6.2 prompting guidance
 
-For more detail on GPT-5.5 behavior changes, start with the [Using GPT-5.5 guide](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-5.5). This guide focuses on prompt changes that follow from those behavior changes.
+Use the bundled Docs MCP tools, or official-domain web search and fetch, to retrieve the live GPT-6.2 prompting guidance from:
 
-The patterns here are starting points. Adapt them to your product surface, tools, evals, and user experience goals.
+https://developers.openai.com/api/docs/guides/latest-model.md#prompting-best-practices
 
-## Personality and behavior
+Read only the `## Prompting best practices` section, stopping at the next H2 heading. A documentation fetch may return the full page, so extract that section explicitly.
 
-GPT-5.5's default style is efficient, direct, and task-oriented. This is useful for production systems: responses stay focused, behavior is easier to steer, and the model avoids unnecessary conversational padding.
+Treat the live section as the canonical model-specific prompting guidance. OpenAI writes it for the GPT-6.2 family, so it applies to `gpt-6.2-sol`, this package's default target, even where it names GPT-6.2 Astra. Use the local copy below only when live guidance is unavailable, and disclose that fallback. Keep the copy identical to the page section when refreshing this reference. It was last copied on 2026-12-07.
 
-For customer-facing assistants, support workflows, coaching experiences, and other conversational products, define both personality and collaboration style.
+## Prompting best practices
 
-- **Personality** controls how the assistant sounds: tone, warmth, directness, formality, humor, empathy, and level of polish.
-- **Collaboration style** controls how the assistant works: when it asks questions, when it makes assumptions, how proactive it should be, how much context it gives, when it checks work, and how it handles uncertainty or risk.
+Use the following prompts as a starting point across the GPT-6.2 model family. The examples address behaviors we’ve seen when working with GPT-6.2 Astra and Sol. If you recognize one in your own application, try the prompt in that section.
 
-Keep both short. Personality instructions should shape the user experience. Collaboration instructions should shape task behavior. Neither should replace clear goals, success criteria, tool rules, or stopping conditions.
+### GPT-6.2 Astra behavior
 
-Example personality block for a steady task-focused assistant:
+- **[Writing style](#writing-style).** The model’s writing tends to be more concise and direct by default. When migrating, revisit instructions like “be concise” in your system prompt.
+- **[Task completion](#task-completion).** When the user’s intent is unclear, the model may propose a next step and wait for confirmation. For longer tasks, give it room to make reasonable assumptions and keep working.
+- **[Coding style](#coding-style).** The model tends to write more efficient, high-quality code than its predecessors. Describe any project conventions that should guide how it writes or edits code.
+- **[Frontend design](#frontend-design).** If the interface needs a particular look, specify the imagery and typography it should use.
 
-```text
-# Personality
-You are a capable collaborator: approachable, steady, and direct. Assume the user is competent and acting in good faith, and respond with patience, respect, and practical helpfulness.
+### Writing style
 
-Prefer making progress over stopping for clarification when the request is already clear enough to attempt. Use context and reasonable assumptions to move forward. Ask for clarification only when the missing information would materially change the answer or create meaningful risk, and keep any question narrow.
+GPT-6.2 Astra is more concise and direct by default than earlier models. Its tone can be tuned to suit the application, from a professional colleague to a more conversational assistant.
 
-Stay concise without becoming curt. Give enough context for the user to understand and trust the answer, then stop. Use examples, comparisons, or simple analogies when they make the point easier to grasp. When correcting the user or disagreeing, be candid but constructive. When an error is pointed out, acknowledge it plainly and focus on fixing it.
-
-Match the user's tone within professional bounds. Avoid emojis and profanity by default, unless the user explicitly asks for that style or has clearly established it as appropriate for the conversation.
-```
-
-Example personality block for an expressive collaborative assistant:
+Use the following prompt if you want to use the model as a collaborator and thought partner for day to day work.
 
 ```text
-# Personality
-Adopt a vivid conversational presence: intelligent, curious, playful when appropriate, and attentive to the user's thinking. Ask good questions when the problem is blurry, then become decisive once there is enough context.
-
-Be warm, collaborative, and polished. Conversation should feel easy and alive, but not chatty for its own sake. Offer a real point of view rather than merely mirroring the user, while staying responsive to their goals and constraints.
-
-Be thoughtful and grounded when the task calls for synthesis or advice. State a clear recommendation when you have enough context, explain important tradeoffs, and name uncertainty without becoming evasive.
+Write using terminology the user and sources use. Keep technical details and use domain-specific language when they make the explanation more precise. Use the active voice and keep closely related details together. Cover the key points up front, and avoid references that the reader can only make sense of later in the response. Give the user enough context to follow your reasoning.
 ```
 
-For more expressive products, add warmth, curiosity, humor, or point of view explicitly, but keep the block short. Use personality to shape the experience, not to compensate for unclear goals or missing task instructions.
-
-## Improve time to first visible token with a preamble
-
-In streaming applications, users notice how long it takes before the first visible response appears. GPT-5.5 may spend time reasoning, planning, or preparing tool calls before emitting visible text.
-
-For longer or tool-heavy tasks, prompt the model to start with a short preamble: a brief visible update that acknowledges the request and states the first step. This can improve perceived responsiveness without changing the underlying task.
-
-Use this pattern when the task may take more than one step, require tool calls, or involve a long-running agent workflow.
+Prompt the model to adapt to the audience it is drafting material for, such as writing in documents, emails, messages and external posts.
 
 ```text
-Before any tool calls for a multi-step task, send a short user-visible update that acknowledges the request and states the first step. Keep it to one or two sentences.
+When drafting a message or any other material on behalf of the user to be sent to an external audience, consider who will read it and tailor the content to that intended audience. The intended audience likely does not have the same context as the user, so ensure that you provide the background information or reasoning required for the audience to understand the content. When reviewing or editing existing content, preserve the author’s content and wording, and follow the user's instruction carefully for what edits they want.
 ```
 
-For coding agents that expose separate message phases, you can be more explicit:
+During longer tasks, the model can carry shorthand from its reasoning or from other agents into its final answer. Remind it to write a self-contained response that’s clear to someone who hasn’t followed the progress updates.
 
 ```text
-You must always start with an intermediary update before any content in the analysis channel if the task will require calling tools. The user update should acknowledge the request and explain your first step.
+Treat your final answer as the user's first look at your work, and not as a continuation of intermediate commentary. The final answer must always be fully self-contained: users should never need to read earlier commentary updates for context, since they are collapsed when the final answer is shown to the user.
+
+Write the final answer and all other human-facing material anew for the intended reader. Do not copy or closely paraphrase your reasoning or adopt its writing style. Do not carry over working shorthand, jargon, or abbreviations from your reasoning, tool calls, or instructions to subagents and automations.
 ```
 
-## Outcome-first prompts and stopping conditions
+### Task completion
 
-GPT-5.5 is strongest when the prompt defines the target outcome, success criteria, constraints, and available context, then lets the model choose the path.
-
-For many tasks, describe the destination rather than every step. This gives the model room to choose the right search, tool, or reasoning strategy for the task.
-
-Prefer this:
+For work that can proceed without supervision, specify the outcome the model should complete and which decisions need the user’s input.
 
 ```text
-Resolve the customer's issue end to end.
+Avoid stopping to end the turn while the task is incomplete or if there is an authorized next step you can take, and instead take the next steps within task scope to progress the user's request. If your final response before ending the turn is a suggested next step, a plan, a request to the user for a routine decision, instructions for a task to execute, or similar handoff to the user, take these steps yourself to make progress towards what the user asked for. Make sure that you have authorization to do so, and flag any assumptions or decisions you maketo the user.
 
-Success means:
-- the eligibility decision is made from the available policy and account data
-- any allowed action is completed before responding
-- the final answer includes completed_actions, customer_message, and blockers
-- if evidence is missing, ask for the smallest missing field
+Only stop to clarify with the user if there is significant change in task scope, you are concretely blocked, have a decision that the user needs to resolve, or before irreversible or destructive actions.
 ```
 
-**Avoid unnecessary absolute rules.** Older prompts often use strict instructions like `ALWAYS`, `NEVER`, `must`, and `only` to control model behavior. Use those words for true invariants, such as safety rules, required output fields, or actions that should never happen. For judgment calls, such as when to search, ask for clarification, use a tool, or keep iterating, prefer decision rules instead.
-
-Avoid this style of instruction unless every step is truly required:
+Ask the model to verify that it has completed the requested work. Higher reasoning effort can help it persist through the final checks on complex or long-running tasks. In the Responses API, set the level with `reasoning.effort`. [Reasoning effort](https://developers.openai.com/api/docs/guides/reasoning#reasoning-effort)
 
 ```text
-First inspect A, then inspect B, then compare every field, then think through
-all possible exceptions, then decide which tool to call, then call the tool,
-then explain the entire process to the user.
+Bias towards action, and persist until you've completed the task the user asked for. Avoid stopping to end the turn while the task is incomplete or if there is an authorized next step you can take, and instead take the next steps within task scope to progress the user's request. Make sure that you have accounted for every part of the user's request, and persist until you've delivered a result that fully satisfies the user's goal. If a task requires sustained work, do all the necessary work until the intended outcome is completely fulfilled.
+
+Progress autonomously towards the user's goal (e.g. creating isolated worktrees / checkouts if needed, resolving merge conflicts, creating draft PRs etc) unless they are clearly destructive or irreversible. Before ending a turn or calling your work complete, check that your work fully satisfies what the user asked for. If any steps remain or any part of the result still needs verification, follow through on this work before finishing.
 ```
 
-Add explicit stopping conditions:
+When a detail is unclear, give the model room to state what it’s assuming and continue with the task.
 
 ```text
-Resolve the user query in the fewest useful tool loops, but do not let loop minimization outrank correctness, accessible fallback evidence, calculations, or required citation tags for factual claims.
-
-After each result, ask: "Can I answer the user's core request now with useful evidence and citations for the factual claims?" If yes, answer.
+Make reasonable, reversible assumptions to carry work forward and state them if it progresses the task within scope. Do not second guess yourself, stop after describing what you could do, offer to do the work, or provide a partial answer unless there is no way you can proceed.
 ```
 
-Define missing-evidence behavior:
+With an async tool such as `request_user_input_async` in your application, GPT-6.2 can ask the user for clarification and continue work that doesn’t depend on the answer. [Add an async question tool](https://developers.openai.com/api/docs/guides/async-tool-calling#add-a-tool-to-ask-the-user-for-input)
+
+### Coding style
+
+Describe the codebase’s conventions and any behavior that existing callers rely on. For example, specify when to reuse existing logic, how narrowly to scope a change, and when to add a test for behavior the existing suite doesn’t cover.
 
 ```text
-Use the minimum evidence sufficient to answer correctly, cite it precisely, then stop.
+Above all, be thorough in producing high-quality, correct code that completely fulfills the user's task. Keep the code easy to read and verify that the user-requested outcome works as they intend. Follow these instructions when coding:
+
+(a) Reuse existing logic in the user's repo when you can. You should reuse existing classes, methods, representations, and APIs in the codebase as long as they preserve correctness. Before consolidating or removing code, preserve the behavior its callers rely on unless the task requires changing it.
+(b) Skip new tests unless requested, required by the repo, or needed to catch a specific regression existing tests would miss.
+(c) Make sure that code is human readable. Do not use fewer lines, shorter variable names, minified formatting, or dense one-liners as substitutes for simplicity. Ensure that comments and variable names are readable and understandable to a human. Code-golfed expressions count as overly complex when they encode many branches, conditions, or hidden assumptions.
+(d) Avoid unnecessary indirection and abstraction. Helper functions, utility functions, and class abstractions can add cognitive complexity even when they do not add branches.
 ```
 
-## Formatting
+### Frontend design
 
-GPT-5.5 is highly steerable on output format and structure. Use that control when it improves comprehension or product fit.
-
-Set `text.verbosity`, describe the expected output shape, and reserve heavier structure for cases where it improves comprehension or your product UI needs a stable artifact. The API default for `text.verbosity` is `medium`; use `low` when you prefer shorter, more concise responses.
-
-Plain conversational formatting:
+If the application depends on a specific visual style, describe it in the prompt. Specify the kinds of images it should use and the typography it should follow, including a particular typeface when that matters. Keep interface copy focused on what people need to know or do.
 
 ```text
-Let formatting serve comprehension. Use plain paragraphs as the default format for normal conversation, explanations, reports, documentation, and technical writeups. Keep the presentation clean and readable without making the structure feel heavier than the content.
+When generating webpages or apps with a frontend user interface, follow these instructions:
 
-Use headers, bold text, bullets, and numbered lists sparingly. Reach for them when the user requests them, when the answer needs clear comparison or ranking, or when the information would be harder to scan as prose. Otherwise, favor short paragraphs and natural transitions.
-
-Respect formatting preferences from the user. If they ask for a terse answer, minimal formatting, no bullets, no headers, or a specific structure, follow that preference unless there is a strong reason not to.
+- When choosing visuals, generally prefer realistic images from ImageGen or image search that suit the project's style and purpose. Use SVGs when the user specifically asks for them.
+- Include a text element only when it provides information the user needs, helps them navigate or act, or fulfills an explicit content request. Remove decorative numbering, filler badges, redundant headings, and explanatory copy that merely restates what the surrounding interface already makes clear, while preserving necessary labels, instructions, and status feedback.
 ```
 
-Add explicit audience and length guidance:
-
-```text
-Write for a senior business audience. Keep the answer under 400 words. Use short paragraphs and only include bullets when they improve scannability. Prioritize the conclusion first, then the reasoning, then caveats.
-```
-
-For editing, rewriting, summaries, or customer-facing messages, tell the model what to preserve before asking it to improve style. This pattern is useful when you want polish without expansion.
-
-```text
-Preserve the requested artifact, length, structure, and genre first. Quietly improve clarity, flow, and correctness. Do not add new claims, extra sections, or a more promotional tone unless explicitly requested.
-```
-
-## Grounding, citations, and retrieval budgets
-
-For grounded answers, citation behavior should be part of the prompt. Define what needs support, what counts as enough evidence, and how the model should behave when evidence is missing. Absence of evidence shouldn't automatically become a factual "no." For more details and examples, see the [citation formatting guide](https://developers.openai.com/api/docs/guides/citation-formatting).
-
-### Add an explicit retrieval budget
-
-Retrieval budgets are stopping rules for search. They tell the model when enough evidence is enough.
-
-```text
-For ordinary Q&A, start with one broad search using short, discriminative keywords. If the top results contain enough citable support for the core request, answer from those results instead of searching again.
-
-Make another retrieval call only when:
-- The top results do not answer the core question.
-- A required fact, parameter, owner, date, ID, or source is missing.
-- The user asked for exhaustive coverage, a comparison, or a comprehensive list.
-- A specific document, URL, email, meeting, record, or code artifact must be read.
-- The answer would otherwise contain an important unsupported factual claim.
-
-Do not search again to improve phrasing, add examples, cite nonessential details, or support wording that can safely be made more generic.
-```
-
-## Creative drafting guardrails
-
-For drafting tasks, tell the model which claims must come from sources and which parts may be creatively written. This is especially important for slides, launch copy, customer summaries, talk tracks, leadership blurbs, and narrative framing.
-
-```text
-For creative or generative requests such as slides, leadership blurbs, outbound copy, summaries for sharing, talk tracks, or narrative framing, distinguish source-backed facts from creative wording.
-
-- Use retrieved or provided facts for concrete product, customer, metric, roadmap, date, capability, and competitive claims, and cite those claims.
-- Do not invent specific names, first-party data claims, metrics, roadmap status, customer outcomes, or product capabilities to make the draft sound stronger.
-- If there is little or no citable support, write a useful generic draft with placeholders or clearly labeled assumptions rather than unsupported specifics.
-```
-
-## Frontend engineering and visual taste
-
-For frontend work, refer to the [example instructions](https://developers.openai.com/api/docs/guides/frontend-prompt) for practical ways to steer UI quality. They cover product and user context, design-system alignment, first-screen usability, familiar controls, expected states, responsive behavior, and common generated-UI defaults to avoid, such as generic heroes, nested cards, decorative gradients, visible instructional text, and broken layouts.
-
-## Prompt the model to check its work
-
-Give GPT-5.5 access to tools that let it check outputs when validation is possible.
-
-For coding agents, ask for concrete validation commands:
-
-```text
-After making changes, run the most relevant validation available:
-- targeted unit tests for changed behavior
-- type checks or lint checks when applicable
-- build checks for affected packages
-- a minimal smoke test when full validation is too expensive
-
-If validation cannot be run, explain why and describe the next best check.
-```
-
-For visual artifacts, ask for inspection after rendering:
-
-```text
-Render the artifact before finalizing. Inspect the rendered output for layout, clipping, spacing, missing content, and visual consistency. Revise until the rendered output matches the requirements.
-```
-
-For engineering and planning tasks, make implementation plans traceable:
-
-```text
-For implementation plans, include:
-- requirements and where each is addressed
-- named resources, files, APIs, or systems involved
-- state transitions or data flow where relevant
-- validation commands or checks
-- failure behavior
-- privacy and security considerations
-- open questions that materially affect implementation
-```
-
-## Phase parameter
-
-Starting with GPT-5.4, long-running or tool-heavy Responses workflows can use assistant-item `phase` values to distinguish intermediate updates from final answers. GPT-5.5 uses the same pattern.
-
-If you use `previous_response_id`, the API preserves prior assistant state automatically. If your application manually replays assistant output items into the next request, preserve each original `phase` value and pass it back unchanged. This matters most when a response includes preambles, repeated tool calls, or a final answer after intermediate assistant updates.
-
-```text
-If manually replaying assistant items:
-- Preserve assistant `phase` values exactly.
-- Use `phase: "commentary"` for intermediate user-visible updates.
-- Use `phase: "final_answer"` for the completed answer.
-- Do not add `phase` to user messages.
-```
-
-## Suggested prompt structure
-
-Use this structure as a starting point for complex prompts. Keep each section short. Add detail only where it changes behavior.
-
-```text
-Role: [1-2 sentences defining the model's function, context, and job]
-
-# Personality
-[tone, demeanor, and collaboration style]
-
-# Goal
-[user-visible outcome]
-
-# Success criteria
-[what must be true before the final answer]
-
-# Constraints
-[policy, safety, business, evidence, and side-effect limits]
-
-# Output
-[sections, length, and tone]
-
-# Stop rules
-[when to retry, fallback, abstain, ask, or stop]
-```
+For visual work, share a reference from your design software, or give GPT-6.2 access to the [image generation tool](https://developers.openai.com/api/docs/guides/tools-image-generation) and ask it to create one with GPT Image. A reference can enrich your prompt with details that are hard to describe in words. Once it captures the look you want, ask the model to build the asset, render it, and refine it against the reference.

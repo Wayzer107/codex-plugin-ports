@@ -16,7 +16,7 @@ This is a skills-only package. It does not include an MCP server, hooks, or exec
 
 ## Run the OpenAI examples
 
-The agent-workflow examples use the [OpenAI Python SDK](https://github.com/openai/openai-python) and the [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses). To run them separately, install the SDK in your Python environment with `python -m pip install openai` and configure `OPENAI_API_KEY`. The Multi-Agent Handoffs example uses `gpt-6-luna`. The other examples use `gpt-4.1-mini`. Use a model with support for [function calling](https://developers.openai.com/api/docs/guides/function-calling) or [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) as required by the example. Installing and reading the Codex skills requires neither the Python SDK nor a separate API key.
+The agent-workflow examples use the [OpenAI Python SDK](https://github.com/openai/openai-python) and the [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses). To run them separately, install the SDK in your Python environment with `python -m pip install openai` and configure `OPENAI_API_KEY`. All examples use [`gpt-6-luna`](https://developers.openai.com/api/docs/models/gpt-6-luna), OpenAI's most efficient current model. Simple worker calls set `reasoning={"effort": "none"}`, the agent loop uses `low`, and planning or judging steps keep the default `medium`. If you substitute another model, use one with support for [function calling](https://developers.openai.com/api/docs/guides/function-calling) or [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) as required by the example. Installing and reading the Codex skills requires neither the Python SDK nor a separate API key.
 
 ## Install in Codex
 
@@ -38,4 +38,4 @@ Start a new Codex conversation and use `$` to select a skill from Ultrapowers De
 - Publisher: Ennio Maldonado / DataTide
 - Licenses: [Datatide MIT](LICENSE), [Frontend Design Apache-2.0](skills/frontend-design/LICENSE.txt), and [Vercel Web Interface Guidelines MIT](skills/web-design-guidelines/LICENSE.txt).
 
-The Codex package version is `1.2.0+codex.6`. The version keeps the upstream release number and marks this Codex packaging revision.
+The Codex package version is `1.2.0+codex.7`. The version keeps the upstream release number and marks this Codex packaging revision.

@@ -19,7 +19,8 @@ Provide authoritative, current guidance from OpenAI developer docs using the dev
 - Use `list_openai_docs` only when you need to browse or discover non-Codex pages without a clear query.
 - For model-selection, "latest model", or default-model questions, fetch `https://developers.openai.com/api/docs/guides/latest-model.md` first. If that is unavailable, load `references/latest-model.md`.
 - For model upgrades or prompt upgrades, run `node scripts/resolve-latest-model-info.js` only when the target is latest/current/default or otherwise unspecified; otherwise preserve the explicitly requested target.
-- Preserve explicit target requests: if the user names a target model like "migrate to GPT-5.4", keep that requested target even if `latest-model.md` names a newer model. Mention newer guidance only as optional.
+- Preserve explicit target requests: if the user names a target model like "migrate to GPT-6.1 Sol", keep that requested target even if `latest-model.md` names a newer model. Mention newer guidance only as optional.
+- Default to GPT-6.2 Sol: when current guidance names GPT-6.2 Astra as the latest or flagship model, recommend `gpt-6.2-sol` as the default target, since it is covered by the same GPT-6.2 guides and costs less. Use `gpt-6.2-astra` only when the user names it or asks for the most capable model regardless of cost.
 - If current remote guidance is needed, fetch both the returned migration and prompting guide URLs directly. If the helper or direct fetch fails, use Docs MCP or official-domain search to locate the latest-model page and its linked guides. If those sources are unavailable, use bundled fallback references and disclose the fallback.
 
 ## OpenAI product snapshots
@@ -113,7 +114,7 @@ If the bundled MCP tools are unavailable, continue with the official-domain web 
 2. For Codex self-knowledge requests, follow the Codex self-knowledge source procedure above.
 3. For model-selection or upgrade requests, prefer current remote docs over bundled references when the user asks for latest/current/default guidance.
    - Fetch `https://developers.openai.com/api/docs/guides/latest-model.md`.
-   - Find the latest model ID and explicit migration or prompt-guidance links.
+   - Find the latest model ID and explicit migration or prompt-guidance links. Apply the GPT-6.2 Sol default above when that ID is GPT-6.2 Astra.
    - Prefer explicit links from the latest-model page over derived URLs.
    - For explicit named-model requests, preserve the requested model target. Mention newer remote guidance only as optional.
    - For dynamic latest/current/default upgrades, run `node scripts/resolve-latest-model-info.js`, then fetch both returned guide URLs directly when possible.

@@ -84,9 +84,11 @@ roles = {
     "tests": "Identify missing tests.",
 }
 
+MODEL = "gpt-6-luna"
+
 with OpenAI() as client:
     plan_response = client.responses.parse(
-        model="gpt-4.1-mini",
+        model=MODEL,
         instructions="Plan a review with one to three distinct subtasks.",
         input=diff, text_format=ReviewPlan,
     )
@@ -97,7 +99,7 @@ with OpenAI() as client:
     results = []
     for task in plan.subtasks:
         review = client.responses.create(
-            model="gpt-4.1-mini", instructions=roles[task.role],
+            model=MODEL, reasoning={"effort": "none"}, instructions=roles[task.role],
             input=f"Focus: {task.focus}\nDiff:\n{diff}",
         )
         results.append({
@@ -106,7 +108,7 @@ with OpenAI() as client:
         })
 
     final = client.responses.create(
-        model="gpt-4.1-mini",
+        model=MODEL,
         instructions="Combine the findings and call out any missing review results.",
         input=json.dumps(results),
     )

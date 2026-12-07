@@ -51,6 +51,29 @@ conditions:
         matched = self.hook("PreToolUse", tool_name="apply_patch", tool_input={"command": patch.replace("b.js", "b.ts")})
         self.assertIn("[Hookify: file]", matched["hookSpecificOutput"]["additionalContext"])
 
+    def test_edit_and_write_matchers_cover_apply_patch(self):
+        # Codex reports file edits as apply_patch but accepts Edit and Write as hook matcher aliases.
+        self.rule("aliases", "event: file\ntool_matcher: Edit|Write\npattern: console\\.log")
+        self.rule("bash-only", "event: all\ntool_matcher: Bash\npattern: console\\.log")
+        patch = "*** Begin Patch\n*** Update File: a.ts\n@@\n-const a = 1;\n+console.log(a);\n*** End Patch"
+        context = self.hook("PreToolUse", tool_name="apply_patch",
+                            tool_input={"command": patch})["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("[Hookify: aliases]", context)
+        self.assertNotIn("[Hookify: bash-only]", context)
+
+    def test_upstream_edit_field_names_work_on_patches(self):
+        self.rule("upstream", """event: file
+conditions:
+  - field: new_string
+    operator: contains
+    pattern: console.log(
+  - field: old_string
+    operator: contains
+    pattern: const a""")
+        patch = "*** Begin Patch\n*** Update File: a.ts\n@@\n-const a = 1;\n+console.log(a);\n*** End Patch"
+        matched = self.hook("PreToolUse", tool_name="apply_patch", tool_input={"command": patch})
+        self.assertIn("[Hookify: upstream]", matched["hookSpecificOutput"]["additionalContext"])
+
     def test_prompt_stop_and_continuation_guard(self):
         self.rule("prompt", "event: prompt\naction: block\npattern: ^test fixture$")
         self.rule("stop", "event: stop\naction: block\npattern: incomplete")

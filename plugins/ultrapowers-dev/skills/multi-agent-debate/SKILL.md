@@ -74,6 +74,8 @@ from typing import Literal
 from openai import OpenAI
 from pydantic import BaseModel
 
+MODEL = "gpt-6-luna"
+
 class Verdict(BaseModel):
     converged: bool
     winner: Literal["A", "B"] | None
@@ -93,7 +95,8 @@ with OpenAI() as client:
         context = f"Question: {question}\nPrevious rounds:\n{history}"
         for name, instructions in perspectives.items():
             reply = client.responses.create(
-                model="gpt-4.1-mini", instructions=instructions, input=context,
+                model=MODEL, reasoning={"effort": "none"},
+                instructions=instructions, input=context,
             )
             if reply.status != "completed" or not reply.output_text:
                 raise RuntimeError(f"Perspective {name} did not return an argument.")
@@ -101,7 +104,7 @@ with OpenAI() as client:
 
         history += f"\nRound {round_number}\n" + "\n".join(arguments)
         judgment = client.responses.parse(
-            model="gpt-4.1-mini",
+            model=MODEL,
             instructions="Judge the arguments against the question. Identify unresolved tradeoffs.",
             input=f"Question: {question}\n{history}",
             text_format=Verdict,

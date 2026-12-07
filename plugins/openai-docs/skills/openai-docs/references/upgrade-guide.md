@@ -1,13 +1,13 @@
-# Upgrading to GPT-5.5
+# Upgrading to GPT-6.2 Sol
 
-Use this guide when the user explicitly asks to upgrade an existing integration to GPT-5.5. Pair it with current OpenAI docs lookups. The default target string is `gpt-5.5`.
+Use this guide when the user explicitly asks to upgrade an existing integration to the latest model. Pair it with current OpenAI docs lookups. The default target string is `gpt-6.2-sol`. OpenAI's GPT-6.2 guidance covers both GPT-6.2 Astra and GPT-6.2 Sol; this package defaults to Sol for cost and uses `gpt-6.2-astra` only when the user names it.
 
 ## Freshness check
 
 Before applying this bundled guide for a latest/current/default model upgrade, run `node scripts/resolve-latest-model-info.js` from the OpenAI Docs skill directory.
 
-- If the command returns `modelSlug: "gpt-5p5"`, continue with this bundled guide and use `references/prompting-guide.md` when prompt updates are needed.
-- If the command returns a different `modelSlug`, fetch both the returned `migrationGuideUrl` and `promptingGuideUrl` and use them as the current source of truth instead of the bundled references.
+- If the command returns `modelSlug: "gpt-6p2-astra"` or `"gpt-6p2-sol"`, continue with this bundled guide, keep `gpt-6.2-sol` as the target, and use `references/prompting-guide.md` when prompt updates are needed.
+- If the command returns a newer `modelSlug`, fetch both the returned `migrationGuideUrl` and `promptingGuideUrl` and use them as the current source of truth instead of the bundled references.
 - If the command fails, metadata is missing, or either remote guide cannot be fetched, continue with bundled fallback references and say the remote freshness check was unavailable.
 - If the user explicitly named a target model, preserve that target and use current docs only to check compatibility or caveats.
 
@@ -30,19 +30,20 @@ Upgrade with the narrowest safe change set:
    - Prefer the closest prompt surface first: inline system or developer text, then adjacent prompt files, then shared templates.
    - If you cannot confidently tie a prompt to the model usage, say so instead of guessing.
 3. Classify the source model family.
-   - Common buckets: GPT-5.4, GPT-5.3-Codex or GPT-5.2-Codex, earlier GPT-5.x, GPT-4o or GPT-4.1, reasoning models such as o1 or o3 or o4-mini, third-party model, or mixed and unclear.
+   - Common buckets: GPT-6.1 Sol or another GPT-6.x model, GPT-5.5 or GPT-5.6, GPT-5.4 or earlier GPT-5.x, GPT-5.x-Codex, GPT-4o or GPT-4.1, reasoning models such as o1 or o3 or o4-mini, third-party model, or mixed and unclear.
 4. Decide the upgrade class.
    - `model string only`
    - `model string + light prompt rewrite`
    - `blocked without code changes`
 5. Run the compatibility gate.
-   - Check whether the current integration can accept `gpt-5.5` without API-surface changes or implementation changes.
+   - Check whether the current integration can accept `gpt-6.2-sol` without API-surface changes or implementation changes.
+   - Apply the GPT-6.2 parameter rules below. A path that needs any of them changed in implementation code is `blocked`.
    - Check whether structured outputs, tool schemas, function names, and downstream parsers can remain unchanged.
    - For long-running Responses or tool-heavy agents, check whether `phase` is already preserved or round-tripped when the host replays assistant items or uses preambles.
    - If compatibility depends on code changes, return `blocked`.
    - If compatibility is unclear, return `unknown` rather than improvising.
 6. Apply the upgrade when it is in scope.
-   - Default replacement string: `gpt-5.5`.
+   - Default replacement string: `gpt-6.2-sol`.
    - Keep the intervention small and behavior-preserving.
    - Start from the current reasoning effort when it is visible unless there is a measured reason to change it.
    - For in-scope changes, update the model string and directly related prompts.
@@ -63,6 +64,19 @@ Output rule:
 - For each usage site, state the starting reasoning-effort recommendation.
 - If the repo exposes the current reasoning setting, recommend preserving it first unless current OpenAI docs say otherwise.
 - If the repo does not expose the current setting, recommend not adding one unless current OpenAI docs require it.
+- GPT-6.2 Sol rejects `reasoning.effort: none`. If the site uses `none` or `minimal`, recommend `low`. Start a new integration at `medium`.
+
+## GPT-6.2 parameter rules
+
+From OpenAI's GPT-6.2 migration quickstart (verify against the live guide):
+
+- **Reasoning effort:** start at `medium` for a new integration; replace `none` or `minimal` with `low`. Use `reasoning.effort` in Responses or `reasoning_effort` in Chat Completions.
+- **Tool calling:** requires the Responses API. Chat Completions remains supported for requests without tools.
+- **Unsupported parameters:** in Chat Completions omit `temperature`, `top_p`, `logprobs`, and `top_logprobs`. In Responses omit `temperature`, `top_p`, and `top_logprobs`, and remove `message.output_text.logprobs` from `include`.
+- **Instructions and caching:** GPT-6.2 appends top-level `instructions` after `input`. Move stable instructions into a `developer` message at the start of `input` to keep them cacheable. Replace `prompt_cache_retention` with `prompt_cache_options.ttl` set to `"30m"` when migrating from GPT-5.5 or earlier.
+- **Reasoning items:** prefix edits, model downgrades, and changes of end user or organization drop earlier reasoning items. Keep the conversation prefix unchanged between responses.
+- **Phase:** when replaying assistant messages in long-running or tool-heavy Responses flows, preserve `phase` (`commentary` or `final_answer`). See the [deployment checklist](https://developers.openai.com/api/docs/guides/deployment-checklist#set-up-the-assistant-phase-parameter).
+- **Zero Data Retention:** with ZDR, `store` is treated as `false`; replay prior output items in order, including encrypted reasoning items.
 
 ## Upgrade outcomes
 
@@ -70,14 +84,14 @@ Output rule:
 
 Choose this when:
 
-- the source model is GPT-5.4
+- the source model is GPT-6.1 Sol or GPT-5.5, and the call already avoids the parameters listed in the GPT-6.2 parameter rules
 - the existing prompts are already short, explicit, and task-bounded
 - the workflow does not rely on strict output formats, tool-call behavior, batch completeness, or long-horizon execution that should be validated after the upgrade
 - there are no obvious compatibility blockers
 
 Default action:
 
-- replace the model string with `gpt-5.5`
+- replace the model string with `gpt-6.2-sol`
 - preserve the current reasoning effort
 - keep prompts unchanged
 - validate behavior with existing tests, realistic spot checks, or an existing eval suite when one is already available
@@ -94,17 +108,17 @@ Choose this when:
 
 Default action:
 
-- replace the model string with `gpt-5.5`
+- replace the model string with `gpt-6.2-sol`
 - preserve the current reasoning effort for the first pass
 - make only the smallest prompt edits needed for the observed workflow risk
-- read the [GPT-5.5 prompting guide](https://developers.openai.com/api/docs/guides/prompt-guidance?model=gpt-5.5) to choose the smallest prompt changes that recover or improve behavior
+- read the [GPT-6.2 prompting guide](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.2-sol#prompting-best-practices) and `references/prompting-guide.md` to choose the smallest prompt changes that recover or improve behavior
 - avoid broad prompt cleanup unrelated to the upgrade
 - for research workflows, add citation rules, retrieval budgets, missing-evidence behavior, and validation guidance from the prompting guide
 - for dependency-aware or tool-heavy workflows, add prerequisite checks, missing-context handling, explicit tool budgets, stop conditions, and validation guidance
 - for coding or terminal workflows, add repo-specific constraints, acceptance criteria, and concrete validation commands
 - for multi-agent support or triage workflows, add task ownership, handoff, completeness, and stopping criteria
 - for long-running Responses agents with preambles or multiple assistant messages, explicitly review whether `phase` is already handled; if adding or preserving `phase` would require code edits, mark the path as `blocked`
-- do not classify a coding or tool-using Responses workflow as `blocked` just because the visible snippet is minimal; prefer `model string + light prompt rewrite` unless the repo clearly shows that a safe GPT-5.5 path would require host-side code changes
+- do not classify a coding or tool-using Responses workflow as `blocked` just because the visible snippet is minimal; prefer `model string + light prompt rewrite` unless the repo clearly shows that a safe GPT-6.2 Sol path would require host-side code changes
 
 ### `blocked`
 
@@ -127,7 +141,7 @@ Default action:
 
 Before applying or recommending a model-and-prompt-only upgrade, check:
 
-1. Can the current host accept the `gpt-5.5` model string without changing client code or API surface?
+1. Can the current host accept the `gpt-6.2-sol` model string, including the GPT-6.2 parameter rules, without changing client code or API surface?
 2. Are the related prompts identifiable and editable?
 3. Does the host depend on behavior that likely needs API-surface changes, parameter rewrites, provider migration, or tool rewiring?
 4. Would the likely fix be prompt-only, or would it need implementation changes?
@@ -169,12 +183,12 @@ This guide may not:
 - add or retrofit `phase` handling in implementation code
 - edit business logic, orchestration logic, SDK usage, IDE configuration, shell hooks, or plugin integration behavior except for model-string replacements and directly related prompt edits
 
-If a safe GPT-5.5 upgrade requires any of those changes, mark the path as blocked and out of scope.
+If a safe GPT-6.2 Sol upgrade requires any of those changes, mark the path as blocked and out of scope.
 
 ## Validation plan
 
 - Validate each upgraded usage site with existing tests, realistic spot checks, or an existing eval suite when one is already available.
-- Compare against the current GPT-5.4 baseline when available.
+- Compare against the current production model as the baseline when available.
 - Check task success, retry count, tool-call count, total tokens, latency, output shape, and user-visible quality.
 - For specialized workflows, validate the contract that matters most instead of judging only general output quality.
 - If prompt edits were added, confirm each block is doing real work instead of adding noise.
