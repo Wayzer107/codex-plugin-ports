@@ -34,7 +34,7 @@ const outRoot = path.join(root, "dist", "mcpb");
 await mkdir(outRoot, { recursive: true });
 
 function manifestFor(plugin, profile) {
-  const ui = plugin.extensions?.["com.openai"]?.interface ?? {};
+  const ui = plugin.extensions?.["com.openai"]?.interface ?? plugin.interface ?? {};
   return {
     $schema: "https://raw.githubusercontent.com/anthropics/mcpb/main/schemas/mcpb-manifest-v0.4.schema.json",
     manifest_version: "0.4",
@@ -65,7 +65,11 @@ function manifestFor(plugin, profile) {
 const built = [];
 for (const name of selected) {
   const source = path.join(pluginsDir, name);
-  const plugin = JSON.parse(await readFile(path.join(source, "plugin.json"), "utf8"));
+  const manifest = await readFile(path.join(source, "plugin.json"), "utf8").catch((error) => {
+    if (error.code !== "ENOENT") throw error;
+    return readFile(path.join(source, ".codex-plugin", "plugin.json"), "utf8");
+  });
+  const plugin = JSON.parse(manifest);
   const profile = JSON.parse(await readFile(path.join(source, "server", "profile.json"), "utf8"));
   const stage = path.join(stagingRoot, name);
   await rm(stage, { recursive: true, force: true });

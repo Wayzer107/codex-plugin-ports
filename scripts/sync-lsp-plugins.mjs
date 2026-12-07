@@ -37,35 +37,63 @@ for (const profile of profiles) {
   const description = "Use " + server.command + " for " + language + " code navigation and diagnostics in Codex.";
   const shortDescription = language + " code intelligence";
   const extensions = Object.keys(server.extensionToLanguage).map((ext) => "`" + ext + "`").join(", ");
+  const interfaceMetadata = {
+    displayName,
+    shortDescription: shortDescription.length <= 30 ? shortDescription : displayName + " tools",
+    longDescription: description,
+    developerName: "Codex Plugin Ports",
+    category: "Developer Tools",
+    defaultPrompt: "Use " + displayName + " to find definitions in this workspace.",
+  };
+  // The portable Agent Plugins MCP schema has no env_vars allowlist.
+  const needsProxyForwarding = server.autoInstall === "clangd";
 
-  await output(directory + "/plugin.json", json({
-    $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  const manifest = {
     name: plugin,
     version,
     description,
     author: { name: "Codex Plugin Ports" },
     repository: packageRoot,
     license: "Apache-2.0",
-    extensions: { "com.openai": { interface: {
-      displayName,
-      shortDescription: shortDescription.length <= 30 ? shortDescription : displayName + " tools",
-      longDescription: description,
-      developerName: "Codex Plugin Ports",
-      category: "Developer Tools",
-      defaultPrompt: "Use " + displayName + " to find definitions in this workspace.",
-    } } },
-  }));
-  await output(directory + "/mcp.json", json({
-    $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-    mcpServers: {
-      [server.name]: {
-        type: "stdio",
-        command: "node",
-        args: ["./server/bridge.mjs", "./server/profile.json"],
-        cwd: "$" + "{PLUGIN_ROOT}",
+  };
+  const bridgeCommand = {
+    command: "node",
+    args: ["./server/bridge.mjs", "./server/profile.json"],
+  };
+  if (needsProxyForwarding) {
+    await output(directory + "/.codex-plugin/plugin.json", json({
+      ...manifest,
+      mcpServers: "./.mcp.json",
+      interface: interfaceMetadata,
+    }));
+    await output(directory + "/.mcp.json", json({
+      mcpServers: {
+        [server.name]: {
+          ...bridgeCommand,
+          cwd: ".",
+          env_vars: [
+            "HTTPS_PROXY", "https_proxy",
+            "HTTP_PROXY", "http_proxy",
+            "ALL_PROXY", "all_proxy",
+            "NO_PROXY", "no_proxy",
+            "CURL_CA_BUNDLE", "SSL_CERT_FILE", "SSL_CERT_DIR",
+          ],
+        },
       },
-    },
-  }));
+    }));
+  } else {
+    await output(directory + "/plugin.json", json({
+      $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+      ...manifest,
+      extensions: { "com.openai": { interface: interfaceMetadata } },
+    }));
+    await output(directory + "/mcp.json", json({
+      $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+      mcpServers: {
+        [server.name]: { type: "stdio", ...bridgeCommand, cwd: "${PLUGIN_ROOT}" },
+      },
+    }));
+  }
   await output(directory + "/server/profile.json", json(server));
   await output(directory + "/server/bridge.mjs", bridge);
   await output(directory + "/server/lsp-client.mjs", transport);
@@ -84,7 +112,7 @@ for (const profile of profiles) {
     "- Node.js 22 or newer on the Codex host's PATH.",
     "- " + install + " [Language-server documentation](" + documentation + ")",
     "",
-    ...(server.autoInstall === "clangd" ? [
+    ...(needsProxyForwarding ? [
       "## Automatic clangd installation",
       "",
       "If clangd is unavailable on PATH, the plugin downloads the latest stable x64 release from the official [clangd releases](https://github.com/clangd/clangd/releases) and verifies GitHub's published SHA-256 digest. It extracts the binary and builtin headers into the user's cache.",
@@ -93,7 +121,7 @@ for (const profile of profiles) {
       "- macOS: `~/Library/Caches/codex-plugin-ports/clangd-lsp`",
       "- Linux: `$XDG_CACHE_HOME/codex-plugin-ports/clangd-lsp`, defaulting to `~/.cache/codex-plugin-ports/clangd-lsp`",
       "",
-      "The first download requires an internet connection. In an environment with an HTTP proxy, make curl available on PATH. Install clangd manually on other operating systems and architectures.",
+      "The first download requires an internet connection. When using an HTTP proxy, set the proxy environment variables before starting Codex and make curl available on PATH. The Codex MCP manifest forwards the proxy and curl CA settings to the installer. Install clangd manually on other operating systems and architectures.",
       "",
     ] : []),
     "## Use in Codex",

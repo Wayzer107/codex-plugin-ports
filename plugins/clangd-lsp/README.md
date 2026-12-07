@@ -15,7 +15,7 @@ If clangd is unavailable on PATH, the plugin downloads the latest stable x64 rel
 - macOS: `~/Library/Caches/codex-plugin-ports/clangd-lsp`
 - Linux: `$XDG_CACHE_HOME/codex-plugin-ports/clangd-lsp`, defaulting to `~/.cache/codex-plugin-ports/clangd-lsp`
 
-The first download requires an internet connection. In an environment with an HTTP proxy, make curl available on PATH. Install clangd manually on other operating systems and architectures.
+The first download requires an internet connection. When using an HTTP proxy, set the proxy environment variables before starting Codex and make curl available on PATH. The Codex MCP manifest forwards the proxy and curl CA settings to the installer. Install clangd manually on other operating systems and architectures.
 
 ## Use in Codex
 

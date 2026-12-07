@@ -94,14 +94,19 @@ def working_tree_files(root):
 
 def git_changes(root):
     status = git(root, "status", "--porcelain=v1", "--no-renames", "--untracked-files=all", "-z")
-    local = [Path(os.fsdecode(entry[3:])) for entry in status.split(b"\0") if entry]
+    entries = [(entry[:2], Path(os.fsdecode(entry[3:]))) for entry in status.split(b"\0") if entry]
+    local = [path for _, path in entries]
     # A local update to the bank takes precedence over its committed version.
     bank_edited = any(
         path.parts[0] == "memory-bank" and path.suffix == ".md" and (root / path).is_file()
         for path in local
     )
-    committed = []
+    committed = set()
+    deleted = set()
     if not bank_edited:
+        # A missing file has no mtime. A local Markdown update acknowledges
+        # pending deletions as well as changes from earlier commits.
+        deleted = {path for status_code, path in entries if b"D" in status_code}
         # Compare with the last update on this branch, even in a fresh checkout.
         try:
             revision = git(root, "log", "-1", "--format=%H", "--", "memory-bank/").strip()
@@ -109,13 +114,12 @@ def git_changes(root):
             revision = b""  # An unborn branch has no history to compare.
         if revision:
             names = git(root, "diff", "--name-only", "--no-renames", "-z", revision.decode("ascii"), "HEAD", "--")
-            committed = [Path(os.fsdecode(name)) for name in names.split(b"\0") if name]
-    return local, committed
+            committed = {Path(os.fsdecode(name)) for name in names.split(b"\0") if name}
+    return local, committed, deleted
 
 
 def newer_project_files(root, memory_bank_mtime, is_git):
-    local, committed = git_changes(root) if is_git else (working_tree_files(root), [])
-    committed = set(committed)
+    local, committed, deleted = git_changes(root) if is_git else (working_tree_files(root), set(), set())
     found = []
     seen = set()
     for relative in chain(local, sorted(committed)):
@@ -129,9 +133,12 @@ def newer_project_files(root, memory_bank_mtime, is_git):
             info = path.stat(follow_symlinks=False)
             if not stat.S_ISREG(info.st_mode) or path.resolve(strict=True) != path:
                 continue
+            changed = relative in committed or info.st_mtime > memory_bank_mtime
+        except FileNotFoundError:
+            changed = relative in deleted or relative in committed
         except (OSError, RuntimeError):
             continue
-        if relative in committed or info.st_mtime > memory_bank_mtime:
+        if changed:
             found.append(relative.as_posix())
             if len(found) == MAX_REPORTED_FILES:
                 break

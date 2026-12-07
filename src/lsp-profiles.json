@@ -3,7 +3,7 @@
     "plugin": "clangd-lsp",
     "displayName": "Clangd LSP",
     "language": "C and C++",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "install": "Use the project's compilation database for accurate build flags.",
     "documentation": "https://clangd.llvm.org/installation",
     "server": {

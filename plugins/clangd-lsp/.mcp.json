@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "clangd": {
+      "command": "node",
+      "args": [
+        "./server/bridge.mjs",
+        "./server/profile.json"
+      ],
+      "cwd": ".",
+      "env_vars": [
+        "HTTPS_PROXY",
+        "https_proxy",
+        "HTTP_PROXY",
+        "http_proxy",
+        "ALL_PROXY",
+        "all_proxy",
+        "NO_PROXY",
+        "no_proxy",
+        "CURL_CA_BUNDLE",
+        "SSL_CERT_FILE",
+        "SSL_CERT_DIR"
+      ]
+    }
+  }
+}

@@ -69,6 +69,23 @@ class MemoryBankTest(unittest.TestCase):
         self.write(".claude/settings.json", "{}\n", 4)
         self.assertEqual(self.stop(), {})
 
+    def test_reminds_for_working_tree_staged_and_committed_deletions(self):
+        (self.root / "main.txt").unlink()
+        self.assertIn("main.txt", self.stop()["reason"])
+
+        self.git("add", "--update")
+        self.assertIn("main.txt", self.stop()["reason"])
+
+        self.commit("Remove main.txt")
+        self.assertIn("main.txt", self.stop()["reason"])
+        self.write("memory-bank/activeContext.md", "Recorded removal\n", 5)
+        self.assertEqual(self.stop(), {})
+
+    def test_local_bank_update_acknowledges_pending_deletion(self):
+        self.git("rm", "main.txt")
+        self.write("memory-bank/activeContext.md", "Recorded removal\n", 5)
+        self.assertEqual(self.stop(), {})
+
     def test_reminds_for_new_files_before_the_first_commit(self):
         self.git("checkout", "--orphan", "new-project")
         self.git("add", "--all")
