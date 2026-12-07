@@ -7,7 +7,7 @@
           {
             "type": "command",
             "command": "python3 \"${PLUGIN_ROOT}/hooks/memory_bank_hook.py\"",
-            "commandWindows": "python \"$env:PLUGIN_ROOT/hooks/memory_bank_hook.py\"",
+            "commandWindows": "python -I -c \"import os, runpy; runpy.run_path(os.path.join(os.environ['PLUGIN_ROOT'], 'hooks', 'memory_bank_hook.py'), run_name='__main__')\"",
             "timeout": 8
           }
         ]

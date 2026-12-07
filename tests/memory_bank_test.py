@@ -64,6 +64,11 @@ class MemoryBankTest(unittest.TestCase):
         self.write("memory-bank/activeContext.md", "Updated context\n", 5)
         self.assertEqual(self.stop(), {})
 
+    def test_agent_state_directories_do_not_trigger_a_reminder(self):
+        self.write(".codex/config.toml", "[features]\n", 4)
+        self.write(".claude/settings.json", "{}\n", 4)
+        self.assertEqual(self.stop(), {})
+
     def test_reminds_for_new_files_before_the_first_commit(self):
         self.git("checkout", "--orphan", "new-project")
         self.git("add", "--all")

@@ -8,7 +8,7 @@
 - Environment setup script (project-lsp policy saved: LSP plugins installed but `false` at user scope, `claude-md-management` and `project-lsp` enabled) installs the plugins and approves project MCP servers via user settings (tested in a fresh `HOME`: all 12 `.mcp.json` servers connected; not yet in a real fresh container).
 - `.mcp.json` LSP bridges connect when approved (verified with `claude mcp list` in a trusted copy and with the flag in user settings).
 - Claude Code project-lsp port: end-to-end verified in a throwaway HOME (only detected languages enabled per repo); plugin-validator PASS, skill-reviewer fixes applied.
-- `CLAUDE.md` in place and audited (46 lines, within the 200-line guideline; no extraction needed); all tests (32 Node, Hookify) and the sync check pass.
+- `CLAUDE.md` in place and audited (46 lines, within the 200-line guideline; no extraction needed); all tests (34 Node, Hookify, Memory Bank) and the sync check pass.
 
 ## What's Left to Build
 - Confirm the setup script and hook in a real fresh cloud session.
@@ -19,7 +19,6 @@
 OpenAI Docs and Ultrapowers Dev are in the Codex catalog. The new-plugin workflow in `AGENTS.md` requires merging into `main` after pushing.
 
 ## Known Issues
-- The LSP sync check reports drift in four `clangd-lsp` files on both the current checkout and committed baseline `64e140f`.
 - Copied READMEs lack a marketplace install line (validator warning, intentional).
 - Windows Codex hook checks only the Node version.
 - First session in a new container takes about 15 to 20 seconds longer (plugin installs).
