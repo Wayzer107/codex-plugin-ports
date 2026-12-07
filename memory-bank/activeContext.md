@@ -4,6 +4,7 @@
 OpenAI Docs and Ultrapowers Dev are listed in the Codex marketplace.
 
 ## Recent Changes
+- Registered the OpenAI Developer Docs MCP server (`openaiDeveloperDocs`, `https://developers.openai.com/mcp`) in `.mcp.json` for Claude Code; verified it connects when project servers are approved. `AGENTS.md` already covers the Codex registration.
 - Updated `AGENTS.md` to require committing, pushing, and merging each new plugin addition into `main`.
 - Added `openai-docs@codex-plugin-ports` at `0.1.0` with the curated OpenAI Docs skill and the public Developer Docs MCP server. The package uses the bundled connection and supports HTTP proxies in the model metadata helper.
 - Added `ultrapowers-dev@codex-plugin-ports` at `1.2.0+codex.2`. Scoped browser authentication to a dedicated session, limited fetched design guidelines to review criteria, and updated the installation instructions for this marketplace. Codex installed the plugin and discovered all 55 skills in an isolated profile.
