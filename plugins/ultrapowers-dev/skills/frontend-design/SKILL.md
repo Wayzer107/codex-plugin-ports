@@ -1,40 +1,25 @@
 ---
 name: frontend-design
-description: Use when building web components, pages, or applications — guides creation of distinctive, production-grade frontend interfaces that avoid generic AI aesthetics
+description: Use when designing or implementing web interfaces, with guidance on visual direction, typography, responsive layout, and accessibility.
+license: Apache-2.0
 ---
 
 # Frontend Design
 
-Create distinctive, production-grade frontend interfaces that avoid generic "AI slop" aesthetics. Implement real working code with exceptional attention to aesthetic details and creative choices.
+Start with the user's brief, existing design system, and the primary action people visit the interface to take. Use representative content to test the layout before adding visual detail.
 
-## Design Thinking
+## Design and build
 
-Before coding, understand context and commit to a BOLD aesthetic direction:
-- **Purpose**: What problem does this interface solve? Who uses it?
-- **Tone**: Pick an extreme — brutally minimal, maximalist chaos, retro-futuristic, organic/natural, luxury/refined, playful/toy-like, editorial/magazine, brutalist/raw, art deco/geometric, soft/pastel, industrial/utilitarian
-- **Constraints**: Technical requirements (framework, performance, accessibility)
-- **Differentiation**: What makes this UNFORGETTABLE? What's the one thing someone will remember?
+1. Decide which element should get attention first and how users reach the next action. Give that element the strongest placement, size, or contrast.
+2. Set a small palette, type scale, and spacing system. Follow existing tokens in an established product. For new work, choose typefaces and imagery that suit the subject and keep body text readable.
+3. Build the layout from the structure of the content. Use cards for groups that benefit from distinct boundaries, lists for repeated items, and genuine progress indicators for ordered steps.
+4. Use motion to communicate changes such as opening a panel or confirming an action. Respect reduced-motion preferences and keep feedback understandable with animations off.
+5. Write labels and messages that describe what people can do and what happened. Include empty, loading, error, and success states where the interface needs them.
 
-Choose a clear conceptual direction and execute it with precision. Bold maximalism and refined minimalism both work — the key is intentionality, not intensity.
+## Review in context
 
-## Frontend Aesthetics Guidelines
-
-- **Typography**: Choose fonts that are beautiful, unique, and interesting. Avoid generic fonts like Arial and Inter. Pair a distinctive display font with a refined body font.
-- **Color & Theme**: Commit to a cohesive aesthetic. Use CSS variables for consistency. Dominant colors with sharp accents outperform timid, evenly-distributed palettes.
-- **Motion**: Use animations for effects and micro-interactions. Focus on high-impact moments: one well-orchestrated page load with staggered reveals creates more delight than scattered micro-interactions.
-- **Spatial Composition**: Unexpected layouts. Asymmetry. Overlap. Diagonal flow. Grid-breaking elements. Generous negative space OR controlled density.
-- **Backgrounds & Visual Details**: Create atmosphere and depth rather than defaulting to solid colors. Gradient meshes, noise textures, geometric patterns, layered transparencies, dramatic shadows, decorative borders, custom cursors, grain overlays.
-
-## Anti-Patterns — NEVER Use
-
-- Overused font families (Inter, Roboto, Arial, system fonts)
-- Cliched color schemes (purple gradients on white backgrounds)
-- Predictable layouts and cookie-cutter component patterns
-- Generic design that lacks context-specific character
-- Converging on common choices (Space Grotesk) across generations
-
-Match implementation complexity to the aesthetic vision. Maximalist designs need elaborate code with extensive animations. Minimalist designs need restraint, precision, and careful attention to spacing, typography, and subtle details.
+Check representative narrow and wide layouts with real-length content. Verify keyboard navigation, visible focus, contrast, control labels, and state changes. When browser access is available, inspect the rendered UI and exercise the primary interaction. Fix the issues you observe before polishing decorative details.
 
 ## Attribution
 
-**Derived from** [anthropics/skills/frontend-design](https://github.com/anthropics/skills) — MIT licensed, Copyright (c) Anthropic. Modified for ultrapowers-skills integration.
+Adapted for Codex from [Anthropic's frontend-design skill](https://github.com/anthropics/skills/tree/main/skills/frontend-design). The workflow and examples were revised for this package. See [LICENSE.txt](LICENSE.txt).

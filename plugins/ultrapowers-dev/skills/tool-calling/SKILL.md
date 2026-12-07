@@ -80,13 +80,17 @@ tools = [{
         "type": "object",
         "properties": {
             "query": {"type": "string", "description": "Search query, e.g., 'authentication setup'"},
-            "max_results": {"type": "integer", "description": "Max results to return (1-20)", "default": 5},
+            "max_results": {"type": "integer", "minimum": 1, "maximum": 20, "default": 5},
         },
         "required": ["query"],
     },
 }]
 
 def search_docs(query: str, max_results: int = 5) -> str:
+    if not isinstance(query, str) or not query.strip():
+        raise ValueError("Provide a nonempty query.")
+    if type(max_results) is not int or not 1 <= max_results <= 20:
+        raise ValueError("max_results must be an integer from 1 to 20.")
     # Your actual search implementation
     return json.dumps([{"title": "Auth Guide", "snippet": "To set up auth...", "page": 12}])
 
@@ -98,19 +102,30 @@ response = client.messages.create(
 
 # Handle tool calls
 if response.stop_reason == "tool_use":
+    messages.append({"role": "assistant", "content": response.content})
+    tool_results = []
     for block in response.content:
-        if block.type == "tool_use":
+        if block.type != "tool_use":
+            continue
+        try:
+            if block.name != "search_docs":
+                raise ValueError("Unknown tool.")
             result = search_docs(**block.input)
-            messages.append({"role": "assistant", "content": response.content})
-            messages.append({"role": "user", "content": [
-                {"type": "tool_result", "tool_use_id": block.id, "content": result}
-            ]})
-
-    # Model interprets the search results
-    final = client.messages.create(
-        model="claude-sonnet-4-20250514", max_tokens=1024, tools=tools, messages=messages,
+            is_error = False
+        except (TypeError, ValueError):
+            result, is_error = "Invalid tool or arguments.", True
+        tool_results.append({
+            "type": "tool_result", "tool_use_id": block.id,
+            "content": result, "is_error": is_error,
+        })
+    # Send every result together, directly after the assistant's tool calls.
+    messages.append({"role": "user", "content": tool_results})
+    response = client.messages.create(
+        model="claude-sonnet-4-20250514", max_tokens=1024,
+        tools=tools, tool_choice={"type": "none"}, messages=messages,
     )
-    print(final.content[0].text)
+
+print("\n".join(block.text for block in response.content if block.type == "text"))
 ```
 
 ## Common Pitfalls
@@ -119,7 +134,7 @@ if response.stop_reason == "tool_use":
 |---|---|
 | Model picks the wrong tool | Improve tool descriptions; reduce overlap between similar tools |
 | Model hallucinates tool arguments | Use strict JSON schemas with enums and constraints; validate before execution |
-| Tool errors crash the application | Return errors as text to the model (not exceptions); let it retry or explain |
+| Tool errors crash the application | Validate arguments and return a bounded, sanitized tool error. Retry side effects only when the operation is idempotent. |
 | Too many tools degrade selection accuracy | Group tools into categories; expose only relevant tools per context (max 10-20) |
 | Tool descriptions are vague | Start with a verb, state return format, include an example value |
 | Model calls tools unnecessarily | Add "Only use tools when you cannot answer from your knowledge" to the system prompt |

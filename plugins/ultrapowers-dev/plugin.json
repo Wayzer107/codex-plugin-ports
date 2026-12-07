@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ultrapowers-dev",
-  "version": "1.2.0+codex.2",
+  "version": "1.2.0+codex.3",
   "description": "55 reusable software-development skills covering language practices, frameworks, architecture, testing, security, and agent workflows.",
   "author": {
     "name": "Ennio Maldonado",
@@ -9,7 +9,7 @@
   },
   "homepage": "https://datatide.io/ultrapowers",
   "repository": "https://github.com/ennio-datatide/ultrapowers-dev",
-  "license": "MIT",
+  "license": "MIT AND Apache-2.0",
   "keywords": [
     "codex",
     "development",
@@ -30,10 +30,10 @@
         "category": "Developer Tools",
         "capabilities": [],
         "defaultPrompt": "Use the most relevant Ultrapowers Dev skill for my software-development task.",
-        "logo": "assets/logo.png",
-        "composerIcon": "assets/logo-sm.png",
-        "logoDark": "assets/logo-dark.png",
-        "composerIconDark": "assets/logo-dark.png",
+        "logo": "./assets/logo.png",
+        "composerIcon": "./assets/logo-sm.png",
+        "logoDark": "./assets/logo-dark.png",
+        "composerIconDark": "./assets/logo-dark.png",
         "brandColor": "#6D28D9"
       }
     }

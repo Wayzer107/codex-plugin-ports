@@ -5,7 +5,7 @@ description: "Use when building with Supabase. Covers row-level security, realti
 
 # Supabase Patterns
 
-Supabase is PostgreSQL with batteries: auth, realtime, storage, and edge functions. If RLS is off, your data is public.
+Supabase includes PostgreSQL, auth, realtime, storage, and edge functions. API-exposed tables need both appropriate PostgreSQL grants and row-level security policies.
 
 ## Row-Level Security (RLS)
 
@@ -16,16 +16,16 @@ Supabase is PostgreSQL with batteries: auth, realtime, storage, and edge functio
 
 ## Auth
 
-- **Use `@supabase/ssr`** for Next.js or `@supabase/auth-helpers-*` for other frameworks.
-- **Server-side client** (`createServerClient()`) reads cookies and validates JWT automatically.
-- **Never trust the client JWT alone** -- RLS policies are the real enforcement layer.
+- **Use `@supabase/ssr`** for cookie-based SSR. The framework-specific auth helpers are deprecated.
+- **Verify identity on the server.** Configure `createServerClient()` with the request's cookies and call `auth.getClaims()` to verify the token. Use `auth.getUser()` when you need the current user record from Auth. A cookie-backed `getSession()` result alone is insufficient for authorization.
+- **Enforce authorization in both places.** Check access in server handlers and use RLS to enforce row-level access at the database.
 - **Custom claims** via `raw_app_meta_data` for role-based access.
 
 ## Realtime Subscriptions
 
 - **Enable realtime per table** via `ALTER PUBLICATION supabase_realtime ADD TABLE posts;`.
 - **Subscribe in client** using `supabase.channel('posts').on('postgres_changes', ...)`.
-- **RLS applies to realtime** -- users only receive events for rows they can SELECT.
+- **Postgres Changes honors SELECT policies for inserts and updates.** DELETE events cannot be filtered using row-level policies because the row is gone. Check the visibility requirements before subscribing.
 - **Unsubscribe on cleanup** to avoid memory leaks: `supabase.removeChannel(channel)`.
 
 ## Edge Functions

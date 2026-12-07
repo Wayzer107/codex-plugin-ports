@@ -9,6 +9,8 @@ description: Use when an AI agent needs to interact with websites — navigating
 
 Give AI agents the ability to see and interact with the web. Choose the right tool based on your use case — quick tasks, testing, or programmatic automation.
 
+In Codex, use the browser or service integration already available for the requested task. The commands below are reference examples for projects that use those tools.
+
 ## Tool Selection
 
 | Tool | Best for | Install | Language |
@@ -79,10 +81,10 @@ browser-use screenshot page.png    # Capture
 
 | Mistake | Fix |
 |---------|-----|
-| Interacting before page loads | Always wait for network idle or specific element |
+| Interacting before the page is ready | Wait for the target element or an observable ready state |
 | Stale element references | Re-snapshot after any navigation or DOM change |
 | Hardcoding selectors | Use tool's element indexing (refs/indices) over CSS selectors |
-| No error recovery | Check state after each action, retry if needed |
+| No error recovery | Check the current state before retrying. Verify whether a submission took effect before clicking again. |
 | Running headed in CI | Use headless mode in pipelines |
 
 ## Attribution

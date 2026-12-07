@@ -81,10 +81,8 @@ async def parallel_review(text: str) -> dict:
         "tone": "Analyze the tone. Return JSON: {\"tone\": \"...\", \"appropriate\": true|false}",
     }
 
-    tasks = {name: analyze(prompt, text) for name, prompt in analyzers.items()}
-    results = {}
-    for name, task in tasks.items():
-        results[name] = await task
+    outputs = await asyncio.gather(*(analyze(prompt, text) for prompt in analyzers.values()))
+    results = dict(zip(analyzers, outputs))
 
     # Filter out failures
     successes = {k: v for k, v in results.items() if not v.startswith("ERROR")}
