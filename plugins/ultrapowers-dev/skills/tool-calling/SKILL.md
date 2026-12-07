@@ -24,26 +24,29 @@ The LLM receives a list of available tools with JSON schemas describing their in
 ### Pseudocode (language-agnostic)
 
 ```
-tools = [
-    {
-        name: "get_weather",
+tools_by_name = {
+    "get_weather": {
         description: "Get current weather for a city",
-        input_schema: {
+        argument_schema: {
             type: "object",
             properties: {city: {type: "string", description: "City name"}},
             required: ["city"]
         }
     }
-]
+}
 
-response = llm.call(messages, tools)
+response = llm.call(messages, tools_by_name)
 
 if response.has_tool_calls:
+    messages.append(response)
+    results = []
     for call in response.tool_calls:
-        validated_input = validate(call.arguments, tools[call.name].schema)
+        tool = tools_by_name[call.name]
+        validated_input = validate(call.arguments, tool.argument_schema)
         result = execute(call.name, validated_input)
-        messages.append(tool_result(call.id, result))
-    response = llm.call(messages, tools)  # model interprets the result
+        results.append({call_id: call.id, output: result})
+    messages.append(tool_results(results))
+    response = llm.call(messages, tools_by_name)
 ```
 
 ### Tool Description Best Practices

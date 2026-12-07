@@ -128,7 +128,7 @@ with OpenAI() as client:
 | Context lost on handoff | Pass a structured handoff object with key facts; include last N messages |
 | Router misclassifies ambiguous messages | Default to the current agent for ambiguous inputs (sticky routing) |
 | Specialized agent receives off-topic questions | Include fallback instructions: "If this is outside your domain, say so" |
-| Router adds noticeable latency | Use a fast/small model for routing (e.g., Haiku); cache common classifications |
+| Router adds noticeable latency | Use a low-latency OpenAI model with Structured Outputs, such as Luna where available. Cache common classifications. |
 
 ## Key Insight
 
