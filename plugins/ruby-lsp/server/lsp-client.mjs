@@ -153,15 +153,23 @@ export async function startLsp(profile, root, signal) {
   try {
     return await startCandidate(profile, root, signal);
   } catch (error) {
-    if (error?.code !== "ENOENT" || !profile.fallbackCommand) throw error;
+    if (error?.code !== "ENOENT" || (!profile.fallbackCommand && !profile.autoInstall)) throw error;
   }
 
-  try {
-    return await startCandidate({ ...profile, command: profile.fallbackCommand }, root, signal);
-  } catch (error) {
-    if (error?.code !== "ENOENT") throw error;
-    throw spawnError(profile.command, "ENOENT", profile.fallbackCommand);
+  if (profile.fallbackCommand) {
+    try {
+      return await startCandidate({ ...profile, command: profile.fallbackCommand }, root, signal);
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
   }
+
+  if (profile.autoInstall === "clangd") {
+    const { ensureClangdInstalled } = await import("./clangd-installer.mjs");
+    const command = await ensureClangdInstalled(signal);
+    return startCandidate({ ...profile, command }, root, signal);
+  }
+  throw spawnError(profile.command, "ENOENT", profile.fallbackCommand);
 }
 
 async function startCandidate(profile, root, signal) {

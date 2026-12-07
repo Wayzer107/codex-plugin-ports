@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "openai-docs",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Look up official OpenAI developer documentation, answer Codex questions, and research model selection and migration.",
   "repository": "https://github.com/Wayzer107/codex-plugin-ports",
   "license": "Apache-2.0",

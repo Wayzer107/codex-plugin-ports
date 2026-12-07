@@ -20,6 +20,7 @@ import { inflateRawSync } from "node:zlib";
 
 const execFileAsync = promisify(execFile);
 const releaseApi = "https://api.github.com/repos/clangd/clangd/releases/latest";
+const maxMetadataBytes = 1024 * 1024;
 const maxArchiveBytes = 256 * 1024 * 1024;
 const maxExtractedBytes = 1024 * 1024 * 1024;
 const maxEntryBytes = 512 * 1024 * 1024;
@@ -326,20 +327,57 @@ async function readCachedInstall(root, target) {
   }
 }
 
-async function fetchLatestRelease(signal) {
+async function download(url, limit, signal, accept = "*/*") {
   signal?.throwIfAborted();
+  if (process.env.HTTPS_PROXY || process.env.https_proxy ||
+      process.env.HTTP_PROXY || process.env.http_proxy ||
+      process.env.ALL_PROXY || process.env.all_proxy) {
+    try {
+      const { stdout } = await execFileAsync(process.platform === "win32" ? "curl.exe" : "curl", [
+        "-q", "--fail", "--silent", "--show-error", "--location",
+        "--proto", "=https", "--proto-redir", "=https",
+        "--max-filesize", String(limit), "--header", "Accept: " + accept,
+        "--user-agent", "codex-plugin-ports-clangd-installer", "--", url,
+      ], { encoding: "buffer", maxBuffer: limit, timeout: requestTimeoutMs, signal, windowsHide: true });
+      return stdout;
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (error.code === "ENOENT") throw new Error("Install curl to download clangd through the configured proxy.");
+      throw new Error("Could not download from the official clangd releases through curl (" + (error.code ?? error.signal ?? "download failed") + ").");
+    }
+  }
+
   const requestSignal = signal
     ? AbortSignal.any([signal, AbortSignal.timeout(requestTimeoutMs)])
     : AbortSignal.timeout(requestTimeoutMs);
-  const response = await fetch(releaseApi, {
+  const response = await fetch(url, {
     headers: {
-      Accept: "application/vnd.github+json",
+      Accept: accept,
       "User-Agent": "codex-plugin-ports-clangd-installer",
     },
     signal: requestSignal,
   });
-  if (!response.ok) throw new Error("Could not read the latest stable clangd release from GitHub (HTTP " + response.status + ").");
-  const release = await response.json();
+  if (!response.ok || !response.body) {
+    throw new Error("Could not download from the official clangd releases (HTTP " + response.status + ").");
+  }
+  if (Number(response.headers.get("content-length")) > limit) {
+    await response.body.cancel();
+    throw new Error("The clangd release download exceeded the size limit.");
+  }
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of response.body) {
+    signal?.throwIfAborted();
+    length += chunk.byteLength;
+    if (length > limit) throw new Error("The clangd release download exceeded the size limit.");
+    chunks.push(Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks, length);
+}
+
+async function fetchLatestRelease(signal) {
+  const metadata = await download(releaseApi, maxMetadataBytes, signal, "application/vnd.github+json");
+  const release = JSON.parse(metadata.toString("utf8"));
   if (!release || release.draft || release.prerelease ||
       typeof release.tag_name !== "string" || !versionPattern.test(release.tag_name)) {
     throw new Error("GitHub did not return a valid stable clangd release.");
@@ -358,38 +396,10 @@ function releaseAsset(release, target) {
 }
 
 async function downloadAsset(asset, release, signal) {
-  signal?.throwIfAborted();
   const url = "https://github.com/clangd/clangd/releases/download/" +
     encodeURIComponent(release.tag_name) + "/" + encodeURIComponent(asset.name);
-  const requestSignal = signal
-    ? AbortSignal.any([signal, AbortSignal.timeout(requestTimeoutMs)])
-    : AbortSignal.timeout(requestTimeoutMs);
-  const response = await fetch(url, {
-    headers: { "User-Agent": "codex-plugin-ports-clangd-installer" },
-    signal: requestSignal,
-  });
-  if (!response.ok || !response.body) {
-    throw new Error("Could not download the verified clangd release asset (HTTP " + response.status + ").");
-  }
-
-  const contentLength = Number(response.headers.get("content-length"));
-  if (Number.isFinite(contentLength) && contentLength > maxArchiveBytes) {
-    throw new Error("The clangd release asset exceeds the download size limit.");
-  }
-
-  const chunks = [];
-  let length = 0;
-  for await (const chunk of response.body) {
-    signal?.throwIfAborted();
-    length += chunk.byteLength;
-    if (length > asset.size || length > maxArchiveBytes) {
-      throw new Error("The clangd release download exceeded its declared size.");
-    }
-    chunks.push(Buffer.from(chunk));
-  }
-
-  if (length !== asset.size) throw new Error("The clangd release download was incomplete.");
-  const archive = Buffer.concat(chunks, length);
+  const archive = await download(url, asset.size, signal);
+  if (archive.length !== asset.size) throw new Error("The clangd release download was incomplete.");
   const actualDigest = "sha256:" + createHash("sha256").update(archive).digest("hex");
   if (actualDigest !== asset.digest) {
     throw new Error("The downloaded clangd release failed its SHA-256 integrity check.");

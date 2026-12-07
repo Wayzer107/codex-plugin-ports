@@ -3,11 +3,13 @@
     "plugin": "clangd-lsp",
     "displayName": "Clangd LSP",
     "language": "C and C++",
-    "install": "Install LLVM or your distribution's clangd package. Use the project's compilation database for accurate build flags.",
+    "version": "0.1.2",
+    "install": "Use the project's compilation database for accurate build flags.",
     "documentation": "https://clangd.llvm.org/installation",
     "server": {
       "name": "clangd",
       "command": "clangd",
+      "autoInstall": "clangd",
       "args": [
         "--background-index"
       ],

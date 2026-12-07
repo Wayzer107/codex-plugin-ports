@@ -40,7 +40,8 @@ async function setup(t, { withCatalog = true } = {}) {
 
 function run(home, args, extraEnv = {}) {
   const result = spawnSync(process.execPath, [checker, ...args], {
-    env: { ...process.env, HOME: home, ...extraEnv }, encoding: 'utf8', timeout: 15_000,
+    env: { ...process.env, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: '', ...extraEnv },
+    encoding: 'utf8', timeout: 15_000,
   });
   return { ...result, json: result.stdout.trim() ? JSON.parse(result.stdout) : null };
 }
@@ -130,6 +131,20 @@ test('falls back to the bundled extension map without an installed catalog', asy
   const result = run(home, ['--cwd', project, '--check']);
   assert.equal(result.json.extensions, 'bundled');
   assert.deepEqual(result.json.detected, ['typescript-lsp']);
+});
+
+test('reads the catalog from the configured Claude directory', async t => {
+  const { home, project } = await setup(t, { withCatalog: false });
+  const config = await temp(t, 'project-lsp-config-');
+  const dir = join(config, 'plugins', 'marketplaces', mp, '.claude-plugin');
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'marketplace.json'), JSON.stringify(catalog));
+  await writeFile(join(project, 'theme.liquid'), '');
+
+  const result = run(home, ['--cwd', project, '--check'], { CLAUDE_CONFIG_DIR: config });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.json.extensions, 'catalog');
+  assert.deepEqual(result.json.detected, ['liquid-lsp']);
 });
 
 test('rejects a directory outside a Git project, but the hook stays silent there', async t => {

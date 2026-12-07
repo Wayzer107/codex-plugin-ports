@@ -7,7 +7,7 @@ import { refreshMarketplace } from "./refresh-marketplace.mjs";
 
 const exec = promisify(execFile);
 const source = "https://github.com/Wayzer107/codex-plugin-ports.git";
-const revision = "0e3f181c68859f9ef3accfbccd320d2e01f088b5";
+const revision = "20d468bda2df4057c2102db52fc86ef8f0fcaa17";
 const begin = "# >>> codex-project-lsp >>>";
 const end = "# <<< codex-project-lsp <<<";
 const excluded = new Set([".agents", ".codex", ".git", ".venv", "__pycache__", "build", "dist", "node_modules", "target", "third_party", "vendor"]);

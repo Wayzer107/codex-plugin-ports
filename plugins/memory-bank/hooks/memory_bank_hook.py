@@ -5,6 +5,7 @@ import os
 import stat
 import subprocess
 import sys
+from itertools import chain
 from pathlib import Path
 
 
@@ -21,31 +22,33 @@ EXCLUDED_DIRS = {
 MAX_REPORTED_FILES = 5
 
 
+def git(cwd, *args):
+    return subprocess.run(
+        ["git", "-C", str(cwd), *args],
+        capture_output=True,
+        timeout=2,
+        check=True,
+    ).stdout
+
+
 def project_root(cwd):
-    """Use the Git root when available; otherwise use the hook's working directory."""
+    """Return the directory to scan and whether it is a Git root."""
     candidate = Path(cwd or os.getcwd()).expanduser()
     try:
         candidate = candidate.resolve(strict=True)
     except OSError:
-        return Path.cwd().resolve()
+        return Path.cwd().resolve(), False
     if not candidate.is_dir():
         candidate = candidate.parent
 
     try:
-        result = subprocess.run(
-            ["git", "-C", str(candidate), "rev-parse", "--show-toplevel"],
-            capture_output=True,
-            text=True,
-            timeout=2,
-            check=False,
-        )
-        if result.returncode == 0 and result.stdout.strip():
-            root = Path(result.stdout.strip()).resolve(strict=True)
-            if root.is_dir():
-                return root
+        top = git(candidate, "rev-parse", "--show-toplevel")
+        root = Path(os.fsdecode(top.rstrip(b"\r\n"))).resolve(strict=True)
+        if candidate.is_relative_to(root):
+            return root, True
     except (OSError, subprocess.SubprocessError):
         pass
-    return candidate
+    return candidate, False
 
 
 def walk_markdown_mtimes(directory):
@@ -76,8 +79,7 @@ def latest_memory_bank_mtime(root):
     return max(walk_markdown_mtimes(directory), default=None)
 
 
-def newer_project_files(root, memory_bank_mtime):
-    found = []
+def working_tree_files(root):
     for current, dirnames, filenames in os.walk(root, topdown=True, followlinks=False):
         current_path = Path(current)
         dirnames[:] = sorted(
@@ -86,18 +88,52 @@ def newer_project_files(root, memory_bank_mtime):
             if name not in EXCLUDED_DIRS and not (current_path / name).is_symlink()
         )
         for filename in filenames:
-            path = current_path / filename
-            try:
-                info = path.stat(follow_symlinks=False)
-            except OSError:
+            yield (current_path / filename).relative_to(root)
+
+
+def git_changes(root):
+    status = git(root, "status", "--porcelain=v1", "--no-renames", "--untracked-files=all", "-z")
+    local = [Path(os.fsdecode(entry[3:])) for entry in status.split(b"\0") if entry]
+    # A local update to the bank takes precedence over its committed version.
+    bank_edited = any(
+        path.parts[0] == "memory-bank" and path.suffix == ".md" and (root / path).is_file()
+        for path in local
+    )
+    committed = []
+    if not bank_edited:
+        # Compare with the last update on this branch, even in a fresh checkout.
+        try:
+            revision = git(root, "log", "-1", "--format=%H", "--", "memory-bank/").strip()
+        except subprocess.CalledProcessError:
+            revision = b""  # An unborn branch has no history to compare.
+        if revision:
+            names = git(root, "diff", "--name-only", "--no-renames", "-z", revision.decode("ascii"), "HEAD", "--")
+            committed = [Path(os.fsdecode(name)) for name in names.split(b"\0") if name]
+    return local, committed
+
+
+def newer_project_files(root, memory_bank_mtime, is_git):
+    local, committed = git_changes(root) if is_git else (working_tree_files(root), [])
+    committed = set(committed)
+    found = []
+    seen = set()
+    for relative in chain(local, sorted(committed)):
+        if relative in seen:
+            continue
+        seen.add(relative)
+        if any(part in EXCLUDED_DIRS for part in relative.parts[:-1]):
+            continue
+        path = root / relative
+        try:
+            info = path.stat(follow_symlinks=False)
+            if not stat.S_ISREG(info.st_mode) or path.resolve(strict=True) != path:
                 continue
-            if stat.S_ISREG(info.st_mode) and info.st_mtime > memory_bank_mtime:
-                try:
-                    found.append(path.relative_to(root).as_posix())
-                except ValueError:
-                    continue
-                if len(found) == MAX_REPORTED_FILES:
-                    return found
+        except (OSError, RuntimeError):
+            continue
+        if relative in committed or info.st_mtime > memory_bank_mtime:
+            found.append(relative.as_posix())
+            if len(found) == MAX_REPORTED_FILES:
+                break
     return found
 
 
@@ -107,12 +143,12 @@ def evaluate(payload):
     if payload.get("stop_hook_active") is True:
         return {}
 
-    root = project_root(payload.get("cwd"))
+    root, is_git = project_root(payload.get("cwd"))
     memory_bank_mtime = latest_memory_bank_mtime(root)
     if memory_bank_mtime is None:
         return {}
 
-    files = newer_project_files(root, memory_bank_mtime)
+    files = newer_project_files(root, memory_bank_mtime, is_git)
     if not files:
         return {}
 
