@@ -71,7 +71,8 @@ async def parallel_review(text: str) -> dict:
         async def analyze(instructions: str) -> str:
             async with limit:
                 response = await client.responses.create(
-                    model="gpt-4.1-mini", instructions=instructions,
+                    model="gpt-6-luna", reasoning={"effort": "none"},
+                    instructions=instructions,
                     input=text, max_output_tokens=512,
                 )
                 if response.status != "completed" or not response.output_text:

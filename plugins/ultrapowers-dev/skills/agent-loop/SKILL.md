@@ -60,7 +60,7 @@ import json
 from openai import OpenAI
 
 client = OpenAI()
-model = "gpt-4.1-mini"
+model = "gpt-6-luna"
 run_results = {"unit": "24 passed", "integration": "7 passed, 1 failed"}
 tools = [{
     "type": "function",
@@ -79,6 +79,7 @@ history = [{"role": "user", "content": "Check both suites and summarize the run.
 for _ in range(5):
     response = client.responses.create(
         model=model,
+        reasoning={"effort": "low"},
         instructions="Use the recorded test results as evidence.",
         input=history,
         tools=tools,

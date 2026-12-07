@@ -76,7 +76,7 @@ import json
 from openai import OpenAI
 
 client = OpenAI()
-model = "gpt-4.1-mini"
+model = "gpt-6-luna"
 docs = {
     "pagination": "Use a cursor for a stable position in an ordered result set.",
     "sorting": "Use a unique tie-breaker after the primary sort field.",
@@ -96,7 +96,8 @@ tools = [{
 
 history = [{"role": "user", "content": "Explain how pagination and sorting fit together."}]
 response = client.responses.create(
-    model=model, input=history, tools=tools, tool_choice="required",
+    model=model, reasoning={"effort": "none"},
+    input=history, tools=tools, tool_choice="required",
 )
 if response.status != "completed":
     raise RuntimeError(f"Response stopped early: {response.status}")
@@ -119,7 +120,8 @@ for call in response.output:
     })
 
 final = client.responses.create(
-    model=model, input=history, tools=tools, tool_choice="none",
+    model=model, reasoning={"effort": "none"},
+    input=history, tools=tools, tool_choice="none",
 )
 if final.status != "completed" or not final.output_text:
     raise RuntimeError("The model did not return a final answer.")
