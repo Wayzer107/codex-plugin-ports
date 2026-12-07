@@ -32,7 +32,7 @@ export async function refreshMarketplace(root, marketplace, plugins) {
 
   try {
     await request("initialize", {
-      clientInfo: { name: "project-lsp", version: "0.2.1" },
+      clientInfo: { name: "project-lsp", version: "0.2.2" },
       capabilities: { experimentalApi: true },
     });
     await request("initialized", undefined, true);
