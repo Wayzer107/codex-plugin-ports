@@ -66,46 +66,54 @@ Stop the debate when:
 3. **Round budget exhausted** -- force a decision after MAX_ROUNDS (typically 3-5)
 4. **Confidence threshold** -- the judge assigns a confidence score; stop when it exceeds a threshold
 
-### Concrete Example (Python, Anthropic SDK)
+### Concrete Example (OpenAI Python SDK)
 
 ```python
-import anthropic, json
+from typing import Literal
 
-client = anthropic.Anthropic()
+from openai import OpenAI
+from pydantic import BaseModel
 
-def call_agent(system: str, messages: list) -> str:
-    resp = client.messages.create(
-        model="claude-sonnet-4-20250514", max_tokens=1024,
-        system=system, messages=messages,
-    )
-    return resp.content[0].text
+class Verdict(BaseModel):
+    converged: bool
+    winner: Literal["A", "B"] | None
+    reason: str
+    follow_up: str | None
 
-personas = [
-    "You advocate for microservices. Argue honestly but push for this approach.",
-    "You advocate for a monolith. Argue honestly but push for this approach.",
-]
-judge_prompt = """Evaluate both arguments. Return JSON:
-{"converged": bool, "winner": "A"|"B"|null, "reason": "...", "follow_up": "..."}"""
-
+question = "Should we split our Django app into services?"
+perspectives = {
+    "A": "Make the case for microservices, including their costs.",
+    "B": "Make the case for a modular monolith, including its limitations.",
+}
 history = ""
-question = "Should we split our Django app into microservices?"
 
-for round in range(4):
-    args = []
-    for i, persona in enumerate(personas):
-        arg = call_agent(persona, [{"role": "user", "content": f"Question: {question}\n\nDebate history:\n{history}"}])
-        args.append(arg)
-        history += f"\n--- Agent {chr(65+i)}, Round {round+1} ---\n{arg}"
+with OpenAI() as client:
+    for round_number in range(1, 5):
+        arguments = []
+        context = f"Question: {question}\nPrevious rounds:\n{history}"
+        for name, instructions in perspectives.items():
+            reply = client.responses.create(
+                model="gpt-4.1-mini", instructions=instructions, input=context,
+            )
+            if reply.status != "completed" or not reply.output_text:
+                raise RuntimeError(f"Perspective {name} did not return an argument.")
+            arguments.append(f"{name}: {reply.output_text}")
 
-    verdict = call_agent(judge_prompt, [{"role": "user", "content": history}])
-    result = json.loads(verdict)
+        history += f"\nRound {round_number}\n" + "\n".join(arguments)
+        judgment = client.responses.parse(
+            model="gpt-4.1-mini",
+            instructions="Judge the arguments against the question. Identify unresolved tradeoffs.",
+            input=f"Question: {question}\n{history}",
+            text_format=Verdict,
+        )
+        verdict = judgment.output_parsed
+        if judgment.status != "completed" or verdict is None:
+            raise RuntimeError("The judge did not return a verdict.")
+        if verdict.converged or not verdict.follow_up:
+            break
+        question = verdict.follow_up
 
-    if result["converged"]:
-        print(f"Converged in round {round+1}: {result['reason']}")
-        break
-    question = result["follow_up"]
-else:
-    print(f"Forced decision after max rounds: {result['reason']}")
+    print(f"Verdict after {round_number} round(s): {verdict.reason}")
 ```
 
 ## Common Pitfalls

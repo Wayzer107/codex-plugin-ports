@@ -68,52 +68,56 @@ Without guardrails, a router can bounce between agents indefinitely:
 - **Cooldown** -- once routed to an agent, require at least 2 user messages before allowing a re-route
 - **Sticky routing** -- bias toward the current agent unless the classification confidence exceeds a threshold
 
-### Concrete Example (Python, Anthropic SDK)
+### Concrete Example (OpenAI Python SDK)
 
 ```python
-import anthropic
+from typing import Literal
 
-client = anthropic.Anthropic()
+from openai import OpenAI
+from pydantic import BaseModel
 
-agents = {
-    "billing": "You are a billing specialist. Help with invoices, payments, and refunds.",
-    "technical": "You are a technical support engineer. Help with bugs, setup, and configuration.",
-    "general": "You are a general assistant. Handle greetings and unclear requests.",
+class Route(BaseModel):
+    agent: Literal["billing", "technical", "general"]
+
+instructions = {
+    "billing": "Explain billing and invoices.",
+    "technical": "Help with product setup and troubleshooting.",
+    "general": "Answer general product questions.",
 }
-
-def route(message: str, current: str | None) -> str:
-    resp = client.messages.create(
-        model="claude-haiku-3-20250317", max_tokens=50,
-        system="Classify the user message into: billing, technical, or general. Return only the category name.",
-        messages=[{"role": "user", "content": message}],
-    )
-    return resp.content[0].text.strip().lower()
-
-def respond(agent_name: str, messages: list) -> str:
-    resp = client.messages.create(
-        model="claude-sonnet-4-20250514", max_tokens=1024,
-        system=agents[agent_name],
-        messages=messages,
-    )
-    return resp.content[0].text
-
-# Conversation loop
-current_agent = None
-messages = []
+history = []
+current = "general"
 handoffs = 0
 
-while True:
-    user_input = input("> ")
-    messages.append({"role": "user", "content": user_input})
+with OpenAI() as client:
+    while True:
+        try:
+            message = input("> ")
+        except EOFError:
+            break
+        if message.strip().lower() == "/quit":
+            break
+        history.append({"role": "user", "content": message})
 
-    target = route(user_input, current_agent)
-    if target != current_agent and handoffs < 5:
-        current_agent = target
-        handoffs += 1
+        if handoffs < 5:
+            decision = client.responses.parse(
+                model="gpt-4.1-mini", instructions="Route this product question.",
+                input=f"Current specialist: {current}\nQuestion: {message}",
+                text_format=Route,
+            )
+            route = decision.output_parsed
+            if decision.status == "completed" and route and route.agent != current:
+                current = route.agent
+                handoffs += 1
 
-    reply = respond(current_agent, messages)
-    messages.append({"role": "assistant", "content": reply})
-    print(reply)
+        response = client.responses.create(
+            model="gpt-4.1-mini", instructions=instructions[current], input=history,
+        )
+        if response.status != "completed" or not response.output_text:
+            history.pop()
+            print("No reply was produced. Please try again.")
+            continue
+        history.append({"role": "assistant", "content": response.output_text})
+        print(response.output_text)
 ```
 
 ## Common Pitfalls

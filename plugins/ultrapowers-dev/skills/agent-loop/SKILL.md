@@ -53,40 +53,62 @@ The loop accumulates messages quickly. Apply these rules:
 3. **Trim tool results** -- large tool outputs (file contents, API responses) should be truncated or summarized before appending.
 4. **Track token usage** -- if approaching 80% of the context window, force a summarization pass.
 
-### Concrete Example (Python, Anthropic SDK)
+### Concrete Example (OpenAI Python SDK)
 
 ```python
-import anthropic
+import json
+from openai import OpenAI
 
-client = anthropic.Anthropic()
-tools = [{"name": "read_file", "description": "Read a file",
-          "input_schema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}]
+client = OpenAI()
+model = "gpt-4.1-mini"
+run_results = {"unit": "24 passed", "integration": "7 passed, 1 failed"}
+tools = [{
+    "type": "function",
+    "name": "get_test_result",
+    "description": "Read the recorded result for one test suite.",
+    "strict": True,
+    "parameters": {
+        "type": "object",
+        "properties": {"suite": {"type": "string", "enum": list(run_results)}},
+        "required": ["suite"],
+        "additionalProperties": False,
+    },
+}]
 
-messages = [{"role": "user", "content": "Find the bug in main.py and explain it."}]
-
-for _ in range(20):  # turn budget
-    response = client.messages.create(
-        model="claude-sonnet-4-20250514",
-        max_tokens=4096,
+history = [{"role": "user", "content": "Check both suites and summarize the run."}]
+for _ in range(5):
+    response = client.responses.create(
+        model=model,
+        instructions="Use the recorded test results as evidence.",
+        input=history,
         tools=tools,
-        messages=messages,
+        max_output_tokens=1024,
     )
-    messages.append({"role": "assistant", "content": response.content})
+    if response.status != "completed":
+        raise RuntimeError(f"Response stopped early: {response.status}")
 
-    if response.stop_reason == "tool_use":
-        tool_results = []
-        for block in response.content:
-            if block.type == "tool_use":
-                result = execute(block.name, block.input)  # your dispatch
-                tool_results.append({"type": "tool_result", "tool_use_id": block.id, "content": result})
-        messages.append({"role": "user", "content": tool_results})
-    elif response.stop_reason == "end_turn":
-        print("\n".join(block.text for block in response.content if block.type == "text"))
+    calls = [item for item in response.output if item.type == "function_call"]
+    if not calls:
+        if not response.output_text:
+            raise RuntimeError("The model returned no final answer.")
+        print(response.output_text)
         break
-    else:
-        raise RuntimeError(f"Agent stopped before completion: {response.stop_reason}")
+
+    history.extend(response.output)
+    for call in calls:
+        try:
+            if call.name != "get_test_result":
+                raise ValueError("Unexpected tool.")
+            output = {"result": run_results[json.loads(call.arguments)["suite"]]}
+        except (ValueError, KeyError, TypeError):
+            output = {"error": "Invalid tool or suite."}
+        history.append({
+            "type": "function_call_output",
+            "call_id": call.call_id,
+            "output": json.dumps(output),
+        })
 else:
-    raise RuntimeError("Agent exhausted its tool-call budget before completion.")
+    raise RuntimeError("The agent exhausted its step budget before answering.")
 ```
 
 ## Common Pitfalls
