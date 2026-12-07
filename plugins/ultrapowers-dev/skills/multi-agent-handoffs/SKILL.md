@@ -76,6 +76,8 @@ from typing import Literal
 from openai import OpenAI
 from pydantic import BaseModel
 
+MODEL = "gpt-6-luna"
+
 class Route(BaseModel):
     agent: Literal["billing", "technical", "general"]
 
@@ -100,7 +102,8 @@ with OpenAI() as client:
 
         if handoffs < 5:
             decision = client.responses.parse(
-                model="gpt-4.1-mini", instructions="Route this product question.",
+                model=MODEL, reasoning={"effort": "none"},
+                instructions="Route this product question.",
                 input=f"Current specialist: {current}\nQuestion: {message}",
                 text_format=Route,
             )
@@ -110,7 +113,7 @@ with OpenAI() as client:
                 handoffs += 1
 
         response = client.responses.create(
-            model="gpt-4.1-mini", instructions=instructions[current], input=history,
+            model=MODEL, instructions=instructions[current], input=history,
         )
         if response.status != "completed" or not response.output_text:
             history.pop()
@@ -128,7 +131,7 @@ with OpenAI() as client:
 | Context lost on handoff | Pass a structured handoff object with key facts; include last N messages |
 | Router misclassifies ambiguous messages | Default to the current agent for ambiguous inputs (sticky routing) |
 | Specialized agent receives off-topic questions | Include fallback instructions: "If this is outside your domain, say so" |
-| Router adds noticeable latency | Use a low-latency OpenAI model with Structured Outputs, such as Luna where available. Cache common classifications. |
+| Router adds noticeable latency | Use a low-latency model with Structured Outputs, such as [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna). Cache common classifications. |
 
 ## Key Insight
 
