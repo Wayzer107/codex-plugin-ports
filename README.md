@@ -55,7 +55,7 @@ Use `$project-lsp:project-lsp` for an explicit setup or when you want to preview
 
 ## Language server plugins
 
-The LSP plugins run a local MCP bridge to the corresponding native language server. Install Node.js 22 or newer and the server for your language on the machine where Codex runs. Both executables must be on that host's PATH. The table links to each plugin's prerequisites and supported file extensions.
+The LSP plugins run a local MCP bridge to the corresponding native language server. Make Node.js 22 or newer and the server for your language available on the Codex host's PATH. The clangd port can also download and cache clangd on supported platforms. The table links to each plugin's prerequisites and supported file extensions.
 
 | Plugin | Language | Native server |
 | --- | --- | --- |
@@ -82,7 +82,7 @@ Start a new Codex conversation in your project and ask it to use the installed l
 
 ## MCPB bundles
 
-Each language server plugin is also built as a standalone [MCPB](https://github.com/anthropics/mcpb) bundle in [`dist/mcpb/`](dist/mcpb), for hosts such as Claude Desktop that install a single `.mcpb` file. A bundle contains the same bridge as the Codex plugin and has no dependencies beyond Node.js 22 or newer and the native language server on PATH. It asks for no install-time settings: call `lsp_start` with the absolute project root, as described in the plugin's README.
+Each language server plugin is also built as a standalone [MCPB](https://github.com/anthropics/mcpb) bundle in [`dist/mcpb/`](dist/mcpb), for hosts such as Claude Desktop that install a single `.mcpb` file. A bundle contains the same bridge as the Codex plugin and has the same runtime prerequisites. Call `lsp_start` with the absolute project root, as described in the plugin's README.
 
 Rebuild all bundles after changing the bridge or profiles (the build needs network access to fetch the MCPB CLI):
 
@@ -99,6 +99,7 @@ The shared bridge and language profiles live under [`src/`](src). Each package c
 node scripts/sync-lsp-plugins.mjs
 node scripts/sync-lsp-plugins.mjs --check
 node --test
+python3 -m unittest discover -s tests -p '*_test.py'
 ~~~
 
 ## Source and license

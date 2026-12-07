@@ -1,18 +1,8 @@
 import { spawn } from "node:child_process";
-import { access } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 
 export async function refreshMarketplace(root, marketplace, plugins) {
-  const home = process.env.CODEX_HOME || join(homedir(), ".codex");
-  const cached = async () => (await Promise.all(plugins.map((name) =>
-    access(join(home, "plugins", "cache", marketplace, name, "0.1.0", "plugin.json"))
-      .then(() => true, () => false),
-  ))).every(Boolean);
-  if (await cached()) return;
-
   const app = spawn("codex", ["app-server", "--stdio"], {
     cwd: root, stdio: ["pipe", "pipe", "ignore"], windowsHide: true,
     env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
@@ -42,14 +32,20 @@ export async function refreshMarketplace(root, marketplace, plugins) {
 
   try {
     await request("initialize", {
-      clientInfo: { name: "project-lsp", version: "0.2.0" },
+      clientInfo: { name: "project-lsp", version: "0.2.1" },
       capabilities: { experimentalApi: true },
     });
     await request("initialized", undefined, true);
     await request("plugin/list", { cwds: [root], marketplaceKinds: ["local"] });
-    await request("plugin/installed", { cwds: [root] });
     await request("config/mcpServer/reload");
-    while (!(await cached())) await delay(250, undefined, { signal: deadline });
+    for (;;) {
+      const result = await request("plugin/installed", { cwds: [root] });
+      const entries = result.marketplaces.find(({ name }) => name === marketplace)?.plugins ?? [];
+      if (plugins.every((name) => entries.some((entry) =>
+        entry.name === name && entry.installed && entry.enabled && entry.localVersion
+      ))) break;
+      await delay(250, undefined, { signal: deadline });
+    }
   } catch (error) {
     if (deadline.aborted) throw new Error("Codex did not cache the project plugins within 25 seconds. Retry the refresh in the trusted project.");
     throw error;

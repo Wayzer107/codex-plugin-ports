@@ -16,9 +16,9 @@ codex plugin add 'memory-bank@codex-plugin-ports'
 
 Start a new Codex conversation in the project. Use `$memory-bank:memory-bank` or ask Codex to initialize, read, or update the memory bank. When `memory-bank/` exists, the skill reads the six core files at the start of work. It does not create the directory unless asked.
 
-The Stop hook is quiet when there is no `memory-bank/` directory, when it has no Markdown files, or when no newer project files are found. It uses the Git root when available, falling back to Codex's working directory. It ignores `.git`, `.claude`, `.cache`, `.next`, `build`, `dist`, `memory-bank`, and `node_modules` directories. The hook reports at most five newer paths and skips a repeated block when Codex marks the stop as an active continuation.
+The Stop hook is quiet when there is no `memory-bank/` directory, when it has no Markdown files, or when no newer project files are found. In Git projects it checks local changes and commits since the last memory bank update, excluding ignored untracked files. Outside Git it compares modification times in Codex's working directory. It ignores `.git`, `.claude`, `.cache`, `.next`, `build`, `dist`, `memory-bank`, and `node_modules` directories. The hook reports at most five paths and skips a repeated block when Codex marks the stop as an active continuation.
 
-The hook requires Python 3.10 or newer on the same computer as Codex. It reads file modification times only and makes no network requests. The skill reads memory bank Markdown and relevant project files to maintain context.
+The hook requires Python 3.10 or newer on the same computer as Codex. It reads file modification times and local Git metadata. The skill reads memory bank Markdown and relevant project files to maintain context.
 
 ## Upstream and changes
 

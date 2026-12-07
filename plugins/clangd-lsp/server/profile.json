@@ -1,7 +1,7 @@
 {
   "name": "clangd",
   "command": "clangd",
-  "autoInstall": true,
+  "autoInstall": "clangd",
   "args": [
     "--background-index"
   ],

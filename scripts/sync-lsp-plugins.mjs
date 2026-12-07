@@ -32,7 +32,7 @@ function json(data) {
 }
 
 for (const profile of profiles) {
-  const { plugin, displayName, language, install, documentation, server } = profile;
+  const { plugin, displayName, language, version = "0.1.0", install, documentation, server } = profile;
   const directory = "plugins/" + plugin;
   const description = "Use " + server.command + " for " + language + " code navigation and diagnostics in Codex.";
   const shortDescription = language + " code intelligence";
@@ -41,7 +41,7 @@ for (const profile of profiles) {
   await output(directory + "/plugin.json", json({
     $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     name: plugin,
-    version: "0.1.0",
+    version,
     description,
     author: { name: "Codex Plugin Ports" },
     repository: packageRoot,
@@ -69,6 +69,10 @@ for (const profile of profiles) {
   await output(directory + "/server/profile.json", json(server));
   await output(directory + "/server/bridge.mjs", bridge);
   await output(directory + "/server/lsp-client.mjs", transport);
+  if (server.autoInstall) {
+    const installer = server.autoInstall + "-installer.mjs";
+    await output(directory + "/server/" + installer, await readFile(join(root, "src", installer)));
+  }
   await output(directory + "/LICENSE", license);
   await output(directory + "/README.md", [
     "# " + displayName,
@@ -80,6 +84,18 @@ for (const profile of profiles) {
     "- Node.js 22 or newer on the Codex host's PATH.",
     "- " + install + " [Language-server documentation](" + documentation + ")",
     "",
+    ...(server.autoInstall === "clangd" ? [
+      "## Automatic clangd installation",
+      "",
+      "If clangd is unavailable on PATH, the plugin downloads the latest stable x64 release from the official [clangd releases](https://github.com/clangd/clangd/releases) and verifies GitHub's published SHA-256 digest. It extracts the binary and builtin headers into the user's cache.",
+      "",
+      "- Windows: `%LOCALAPPDATA%\\codex-plugin-ports\\clangd-lsp`",
+      "- macOS: `~/Library/Caches/codex-plugin-ports/clangd-lsp`",
+      "- Linux: `$XDG_CACHE_HOME/codex-plugin-ports/clangd-lsp`, defaulting to `~/.cache/codex-plugin-ports/clangd-lsp`",
+      "",
+      "The first download requires an internet connection. In an environment with an HTTP proxy, make curl available on PATH. Install clangd manually on other operating systems and architectures.",
+      "",
+    ] : []),
     "## Use in Codex",
     "",
     "After adding the marketplace, install this plugin and start a new Codex conversation.",

@@ -3,7 +3,6 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { ensureClangdInstalled } from "./clangd-installer.mjs";
 
 const onWindows = process.platform === "win32";
 const execFileAsync = promisify(execFile);
@@ -151,12 +150,10 @@ function clientReply(method, params, settings, folders) {
 }
 
 export async function startLsp(profile, root, signal) {
-  let missingError;
   try {
     return await startCandidate(profile, root, signal);
   } catch (error) {
-    if (error?.code !== "ENOENT") throw error;
-    missingError = error;
+    if (error?.code !== "ENOENT" || (!profile.fallbackCommand && !profile.autoInstall)) throw error;
   }
 
   if (profile.fallbackCommand) {
@@ -164,21 +161,15 @@ export async function startLsp(profile, root, signal) {
       return await startCandidate({ ...profile, command: profile.fallbackCommand }, root, signal);
     } catch (error) {
       if (error?.code !== "ENOENT") throw error;
-      missingError = error;
     }
   }
 
-  if (profile.autoInstall === true) {
-    signal?.throwIfAborted();
+  if (profile.autoInstall === "clangd") {
+    const { ensureClangdInstalled } = await import("./clangd-installer.mjs");
     const command = await ensureClangdInstalled(signal);
-    signal?.throwIfAborted();
     return startCandidate({ ...profile, command }, root, signal);
   }
-
-  if (profile.fallbackCommand) {
-    throw spawnError(profile.command, "ENOENT", profile.fallbackCommand);
-  }
-  throw missingError;
+  throw spawnError(profile.command, "ENOENT", profile.fallbackCommand);
 }
 
 async function startCandidate(profile, root, signal) {

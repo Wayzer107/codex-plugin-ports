@@ -70,7 +70,7 @@ async function replace(path, before, next) {
 function parse(text, path) {
   if (text === null || text.trim() === "") return {};
   try {
-    const value = JSON.parse(text);
+    const value = JSON.parse(text.replace(/^\uFEFF/, ""));
     if (value && typeof value === "object" && !Array.isArray(value)) return value;
   } catch {}
   throw new Error("Expected a JSON object in " + path);
@@ -79,7 +79,8 @@ function parse(text, path) {
 // Extension map: plugin name -> extensions. Prefer the installed marketplace
 // catalog (lspServers.extensionToLanguage), fall back to the bundled map.
 async function extensionMap() {
-  const catalogPath = join(homedir(), ".claude", "plugins", "marketplaces", marketplace, ".claude-plugin", "marketplace.json");
+  const configDir = process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude");
+  const catalogPath = join(configDir, "plugins", "marketplaces", marketplace, ".claude-plugin", "marketplace.json");
   try {
     const catalog = JSON.parse(await readFile(catalogPath, "utf8"));
     const map = new Map();
@@ -181,7 +182,9 @@ async function main() {
   if (!isAbsolute(cwd)) throw new Error("--cwd must be an absolute path.");
   let root;
   try {
-    root = await realpath((await git(cwd, "rev-parse", "--show-toplevel")).trim());
+    const resolvedCwd = await realpath(cwd);
+    root = await realpath((await git(resolvedCwd, "rev-parse", "--show-toplevel")).replace(/\r?\n$/, ""));
+    if (!contained(root, resolvedCwd)) throw new Error("Git root is outside the requested project.");
   } catch {
     if (values.hook) return; // not a Git project: nothing to do at session start
     throw new Error("The directory is not inside a Git project: " + cwd);
