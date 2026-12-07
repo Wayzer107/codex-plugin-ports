@@ -38,4 +38,4 @@ Start a new Codex conversation and use `$` to select a skill from Ultrapowers De
 - Publisher: Ennio Maldonado / DataTide
 - Licenses: [Datatide MIT](LICENSE), [Frontend Design Apache-2.0](skills/frontend-design/LICENSE.txt), and [Vercel Web Interface Guidelines MIT](skills/web-design-guidelines/LICENSE.txt).
 
-The Codex package version is `1.2.0+codex.4`. The version keeps the upstream release number and marks this Codex packaging revision.
+The Codex package version is `1.2.0+codex.5`. The version keeps the upstream release number and marks this Codex packaging revision.

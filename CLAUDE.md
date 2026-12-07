@@ -40,7 +40,7 @@ There is no linter and no CI; the sync `--check`, the tests and `claude plugin v
 ## Session hooks
 
 - `.claude/hooks/session-start.sh` (registered in `.claude/settings.json`) checks for Node 22+ and Python 3. In Claude Code cloud sessions it also installs `claude-md-management` and every `*-lsp` plugin from `claude-plugins-official` plus `project-lsp` from this checkout (`claude plugin marketplace add "$PWD"`), skipping via `~/.claude/plugins/.session-start.sha256`. At user scope it keeps `claude-md-management` and `project-lsp` enabled and sets the `*-lsp` plugins to `false`, so only the languages `project-lsp` enables per project are active; on each start it re-enables `claude-md-management` and `project-lsp` if disabled at user or local scope. The "plugin ports" environment setup script does the same on fresh containers.
-- `.codex/hooks.json` runs the same script with `SESSION_HOOK_FORCE=1`, which does only the toolchain check. Test plugin behaviour in a throwaway `HOME`, and pass `--scope` to `claude plugin disable`: without it, the CLI can write to the committed `.claude/settings.json`.
+- Both hosts use `scripts/check-toolchain.mjs` to verify Node.js and Python. Codex calls it directly. Test plugin behaviour in a throwaway `HOME`, and pass `--scope` to `claude plugin disable` to select the settings file to update.
 
 ## More context
 
