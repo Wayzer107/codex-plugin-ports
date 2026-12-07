@@ -1,11 +1,11 @@
 ---
 name: react-best-practices
-description: Use when writing, reviewing, or refactoring React/Next.js code — 62 performance optimization rules across 8 categories, prioritized by impact
+description: Use when writing or reviewing React and Next.js code for performance, including data waterfalls, bundle size, rendering, and caching.
 ---
 
 # React & Next.js Best Practices
 
-Comprehensive performance optimization guide for React and Next.js applications. Contains 62 rules across 8 categories, prioritized by impact.
+React and Next.js performance guidance with a quick reference to common optimizations and a link to the full upstream collection.
 
 ## When to Apply
 
@@ -35,7 +35,7 @@ Comprehensive performance optimization guide for React and Next.js applications.
 - Use `Suspense` to stream content progressively
 
 ### Bundle Size
-- Import directly from module path, never from barrel `index.ts`
+- Check the production bundle before changing imports. Prefer documented package subpaths or Next.js package import optimization when a barrel adds measurable cost.
 - `next/dynamic` for components not needed on initial load
 - Load analytics/logging after hydration
 
@@ -52,7 +52,7 @@ Comprehensive performance optimization guide for React and Next.js applications.
 
 ## Full Rule Reference
 
-For the complete 62-rule reference with code examples, see the upstream source:
+For the full set of rules and code examples, see the upstream source:
 [vercel-labs/agent-skills/react-best-practices](https://github.com/vercel-labs/agent-skills/tree/main/skills/react-best-practices)
 
 ## Attribution

@@ -80,10 +80,13 @@ for _ in range(20):  # turn budget
                 result = execute(block.name, block.input)  # your dispatch
                 tool_results.append({"type": "tool_result", "tool_use_id": block.id, "content": result})
         messages.append({"role": "user", "content": tool_results})
-    else:
+    elif response.stop_reason == "end_turn":
+        print("\n".join(block.text for block in response.content if block.type == "text"))
         break
-
-print(response.content[0].text)
+    else:
+        raise RuntimeError(f"Agent stopped before completion: {response.stop_reason}")
+else:
+    raise RuntimeError("Agent exhausted its tool-call budget before completion.")
 ```
 
 ## Common Pitfalls
@@ -91,7 +94,7 @@ print(response.content[0].text)
 | Pitfall | Fix |
 |---|---|
 | Infinite loops -- model keeps calling tools without converging | Set a hard turn budget and include "stop when done" in the system prompt |
-| Context window overflow | Summarize history every N turns; truncate large tool outputs |
+| Context window overflow | Compact completed turns and keep each pending tool call paired with its result |
 | Model forgets earlier findings | Include a running summary or scratchpad in the system prompt |
 | Tool errors crash the loop | Wrap tool execution in try/catch; return error text to the model so it can adapt |
 | Hallucinated tool names | Validate tool names against the registered list before execution |

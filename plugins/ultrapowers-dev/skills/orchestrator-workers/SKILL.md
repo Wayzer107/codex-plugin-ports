@@ -65,6 +65,7 @@ The synthesis step is where most orchestrator failures happen. Improve it by:
 
 ```python
 import anthropic
+import json
 
 client = anthropic.Anthropic()
 
@@ -76,10 +77,14 @@ def call_worker(system_prompt: str, task: str) -> str:
     )
     return resp.content[0].text
 
+# Provide the diff to review before running this example.
+diff = "- total = subtotal\n+ total = subtotal + tax"
+
 # Orchestrator decomposes
 plan_resp = client.messages.create(
     model="claude-sonnet-4-20250514", max_tokens=2048,
-    system="You decompose code review tasks. Return JSON: {\"subtasks\": [{\"type\": \"logic\"|\"style\"|\"security\", \"instructions\": \"...\"}]}",
+    system="Return a JSON object with a subtasks array. Each item must have a type "
+           "(logic, style, or security) and an instructions string.",
     messages=[{"role": "user", "content": f"Review this diff:\n{diff}"}],
 )
 plan = json.loads(plan_resp.content[0].text)
@@ -90,7 +95,12 @@ workers = {
     "style": "You are a style reviewer. Check naming, formatting, and readability.",
     "security": "You are a security reviewer. Find injection, auth, and data exposure risks.",
 }
-results = {s["type"]: call_worker(workers[s["type"]], s["instructions"]) for s in plan["subtasks"]}
+results = [
+    {"type": step["type"], "review": call_worker(
+        workers[step["type"]], f"{step['instructions']}\n\nDiff to review:\n{diff}"
+    )}
+    for step in plan["subtasks"]
+]
 
 # Synthesize
 final = client.messages.create(

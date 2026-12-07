@@ -14,22 +14,24 @@ The marketplace revision uses a dedicated browser session for authenticated auto
 
 This is a skills-only package. It does not include an MCP server, hooks, or executable code.
 
-## Install in the Codex desktop app
+## Install in Codex
 
-Register the local Codex Plugin Ports checkout by running the first command from its root. Then install the plugin.
+Register the marketplace and install the plugin.
 
 ~~~sh
-codex plugin marketplace add .
+codex plugin marketplace add Wayzer107/codex-plugin-ports
 codex plugin add ultrapowers-dev@codex-plugin-ports
 ~~~
 
-Start a new Codex conversation and use `$` to select a skill from Ultrapowers Dev.
+For a local checkout, pass its absolute path to `codex plugin marketplace add`. If you already registered the GitHub marketplace, run `codex plugin marketplace upgrade codex-plugin-ports` before installing the updated package.
+
+Start a new Codex conversation and use `$` to select a skill from Ultrapowers Dev. For example, choose `$ultrapowers-dev:api-design` to review an API contract.
 
 ## Upstream and attribution
 
 - Upstream source: [Ultrapowers Dev v1.2.0](https://github.com/ennio-datatide/ultrapowers-dev/tree/11b7abc233259fa7600faef096eaa11fa95327de)
 - Upstream documentation: [datatide.io/ultrapowers](https://datatide.io/ultrapowers)
 - Publisher: Ennio Maldonado / DataTide
-- License: MIT; see LICENSE.
+- Licenses: [Datatide MIT](LICENSE), [Frontend Design Apache-2.0](skills/frontend-design/LICENSE.txt), and [Vercel Web Interface Guidelines MIT](skills/web-design-guidelines/LICENSE.txt).
 
-The Codex package version is `1.2.0+codex.2`. The version keeps the upstream release number and marks this Codex packaging revision.
+The Codex package version is `1.2.0+codex.3`. The version keeps the upstream release number and marks this Codex packaging revision.

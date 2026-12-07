@@ -23,7 +23,7 @@ my-plugin/
     └── plugin.json          # Optional Codex compatibility fallback
 ~~~
 
-Keep plugin.json, skills/, mcp.json, and assets/ at the plugin root. The portable manifest is the entry point. A .codex-plugin/plugin.json is optional; if you include it, keep its identity, version, and presentation synchronized with the root manifest.
+Keep `plugin.json`, `skills/`, `mcp.json`, and `assets/` at the plugin root. The portable manifest supplies identity and portable components. For OpenAI-specific settings, Codex reads the inline `extensions.com.openai` object when it exists and uses `.codex-plugin/plugin.json` as a fallback. Codex does not merge those settings. Verify hooks and other Codex-specific components through the manifest Codex actually loads.
 
 A plugin needs at least one usable skill, MCP server, or connected app. Do not add empty components just to make a package appear complete.
 
@@ -89,7 +89,7 @@ Use root mcp.json for a portable plugin. It needs its own Agent Plugins schema d
     "local-tools": {
       "type": "stdio",
       "command": "node",
-      "args": ["${PLUGIN_ROOT}/server/dist/index.js"],
+      "args": ["./server/dist/index.js"],
       "cwd": "${PLUGIN_ROOT}"
     }
   }
@@ -132,11 +132,12 @@ Register a marketplace with the Codex CLI:
 ~~~bash
 codex plugin marketplace add ./path/to/marketplace-root
 codex plugin marketplace list
-codex plugin marketplace upgrade
+codex plugin add my-plugin@local-plugins
+codex plugin list --marketplace local-plugins
 codex plugin marketplace remove marketplace-name
 ~~~
 
-Use the Codex desktop app's Plugins Directory to install and test a local marketplace plugin. Restart the app after changing marketplace sources. Inspect the installed plugin's skills and connections in the host before relying on it.
+For a Git-backed marketplace, run `codex plugin marketplace upgrade local-plugins` to refresh its checkout. Start a new conversation after installing. Verify that Codex discovers the plugin's skills, and test any packaged hooks and MCP servers through Codex before relying on them.
 
 ## Packaging and release review
 
