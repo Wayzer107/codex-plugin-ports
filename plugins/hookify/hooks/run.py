@@ -14,6 +14,8 @@ OPERATORS = {"regex_match", "not_regex_match", "contains", "not_contains",
 PATCH_HEADER = re.compile(r"^\*\*\* (Add File|Update File|Delete File|Move to): (.+)$")
 MAX_RULE = 32_768
 MAX_TRANSCRIPT = 262_144
+# Matcher aliases that Codex accepts for canonical hook tool names.
+TOOL_ALIASES = {"apply_patch": {"Edit", "Write"}, "spawn_agent": {"Agent"}}
 
 
 @dataclass
@@ -162,8 +164,14 @@ def patch_records(patch):
         elif records and line.startswith(("+", "-")):
             key = "new_text" if line[0] == "+" else "old_text"
             records[-1][key].append(line[1:])
-    return [{"file_path": path, "new_text": "\n".join(row["new_text"]),
-             "old_text": "\n".join(row["old_text"])} for row in records for path in row["paths"]]
+    rows = []
+    for row in records:
+        new_text, old_text = "\n".join(row["new_text"]), "\n".join(row["old_text"])
+        for path in row["paths"]:
+            # new_string and old_string keep rules written for upstream Hookify working.
+            rows.append({"file_path": path, "new_text": new_text, "old_text": old_text,
+                         "new_string": new_text, "old_string": old_text})
+    return rows
 
 
 def fields(event, payload):
@@ -179,16 +187,16 @@ def fields(event, payload):
         return "stop", [{**base, "content": payload.get("last_assistant_message")}]
     if tool == "apply_patch" and isinstance(command, str):
         return "file", [{**base, **row, "content": row["new_text"]} for row in patch_records(command)]
-    if tool in {"Edit", "Write", "MultiEdit"}:
-        if tool == "MultiEdit" and isinstance(source.get("edits"), list):
-            return "file", [{**base, "new_text": edit.get("new_string"), "old_text": edit.get("old_string"),
-                             "content": edit.get("new_string")} for edit in source["edits"] if isinstance(edit, dict)]
-        text = source.get("new_text", source.get("new_string", source.get("content")))
-        return "file", [{**base, "new_text": text, "old_text": source.get("old_text", source.get("old_string")),
-                         "content": text}]
     if tool in {"Bash", "exec_command", "shell_command"}:
         return "bash", [{**base, "content": command}]
     return "tool", [base]
+
+
+def tool_matches(matcher, tool):
+    if matcher in {"", "*"}:
+        return True
+    names = {tool} | TOOL_ALIASES.get(tool, set())
+    return any(name in names for name in matcher.split("|"))
 
 
 def transcript_tail(payload):
@@ -233,7 +241,7 @@ def evaluate(payload, rules):
     for rule in rules:
         if not rule.enabled or rule.event not in (category, "all") or rule.phase != phase:
             continue
-        if rule.tool_matcher not in {"", "*"} and payload.get("tool_name") not in rule.tool_matcher.split("|"):
+        if not tool_matches(rule.tool_matcher, payload.get("tool_name")):
             continue
         if event == "Stop" and rule.action == "block" and payload.get("stop_hook_active"):
             continue
