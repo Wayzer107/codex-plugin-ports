@@ -53,42 +53,47 @@ When fanning out to many concurrent calls:
 - Respect API rate limits -- batch into waves if needed
 - Consider using smaller/faster models for voting tasks to reduce cost and latency
 
-### Concrete Example (Python, Anthropic SDK)
+### Concrete Example (OpenAI Python SDK)
 
 ```python
-import anthropic
 import asyncio
-
-client = anthropic.AsyncAnthropic()
-SEMAPHORE = asyncio.Semaphore(5)  # max 5 concurrent calls
-
-async def analyze(system: str, text: str) -> str:
-    async with SEMAPHORE:
-        try:
-            resp = await client.messages.create(
-                model="claude-sonnet-4-20250514", max_tokens=512,
-                system=system,
-                messages=[{"role": "user", "content": text}],
-            )
-            return resp.content[0].text
-        except Exception as e:
-            return f"ERROR: {e}"
+from openai import AsyncOpenAI, OpenAIError
 
 async def parallel_review(text: str) -> dict:
     analyzers = {
-        "clarity": "Rate the clarity of this text from 1-10. Return JSON: {\"score\": N, \"reason\": \"...\"}",
-        "accuracy": "Check factual accuracy. Return JSON: {\"issues\": [...], \"score\": N}",
-        "tone": "Analyze the tone. Return JSON: {\"tone\": \"...\", \"appropriate\": true|false}",
+        "clarity": "Review this text for clarity.",
+        "accuracy": "Flag factual claims that need evidence.",
+        "tone": "Review whether the tone fits a technical audience.",
     }
+    limit = asyncio.Semaphore(5)
 
-    outputs = await asyncio.gather(*(analyze(prompt, text) for prompt in analyzers.values()))
-    results = dict(zip(analyzers, outputs))
+    async with AsyncOpenAI() as client:
+        async def analyze(instructions: str) -> str:
+            async with limit:
+                response = await client.responses.create(
+                    model="gpt-4.1-mini", instructions=instructions,
+                    input=text, max_output_tokens=512,
+                )
+                if response.status != "completed" or not response.output_text:
+                    raise RuntimeError("Review did not return text.")
+                return response.output_text
 
-    # Filter out failures
-    successes = {k: v for k, v in results.items() if not v.startswith("ERROR")}
-    failures = {k: v for k, v in results.items() if v.startswith("ERROR")}
+        outcomes = await asyncio.gather(
+            *(analyze(prompt) for prompt in analyzers.values()),
+            return_exceptions=True,
+        )
 
-    return {"results": successes, "failures": failures}
+    results, failures = {}, {}
+    for name, outcome in zip(analyzers, outcomes):
+        if isinstance(outcome, (OpenAIError, RuntimeError)):
+            failures[name] = type(outcome).__name__
+        elif isinstance(outcome, BaseException):
+            raise outcome
+        else:
+            results[name] = outcome
+    return {"results": results, "failures": failures}
+
+print(asyncio.run(parallel_review("Cursor pagination resumes after a known position.")))
 ```
 
 ## Common Pitfalls

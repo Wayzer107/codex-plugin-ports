@@ -66,66 +66,61 @@ The model selects tools based on descriptions. Write them well:
 | **Nested objects** | Complex inputs | `{filter: {date_range: {start, end}}}` |
 | **Descriptions on every field** | Always | `{query: {type: "string", description: "Search query, supports boolean operators"}}` |
 
-### Concrete Example (Python, Anthropic SDK)
+### Concrete Example (OpenAI Python SDK)
 
 ```python
-import anthropic, json
+import json
+from openai import OpenAI
 
-client = anthropic.Anthropic()
-
+client = OpenAI()
+model = "gpt-4.1-mini"
+docs = {
+    "pagination": "Use a cursor for a stable position in an ordered result set.",
+    "sorting": "Use a unique tie-breaker after the primary sort field.",
+}
 tools = [{
-    "name": "search_docs",
-    "description": "Search internal documentation. Returns top matching snippets with page references.",
-    "input_schema": {
+    "type": "function",
+    "name": "lookup_docs",
+    "description": "Return the reference note for an API design topic.",
+    "strict": True,
+    "parameters": {
         "type": "object",
-        "properties": {
-            "query": {"type": "string", "description": "Search query, e.g., 'authentication setup'"},
-            "max_results": {"type": "integer", "minimum": 1, "maximum": 20, "default": 5},
-        },
-        "required": ["query"],
+        "properties": {"topic": {"type": "string", "enum": list(docs)}},
+        "required": ["topic"],
+        "additionalProperties": False,
     },
 }]
 
-def search_docs(query: str, max_results: int = 5) -> str:
-    if not isinstance(query, str) or not query.strip():
-        raise ValueError("Provide a nonempty query.")
-    if type(max_results) is not int or not 1 <= max_results <= 20:
-        raise ValueError("max_results must be an integer from 1 to 20.")
-    # Your actual search implementation
-    return json.dumps([{"title": "Auth Guide", "snippet": "To set up auth...", "page": 12}])
-
-messages = [{"role": "user", "content": "How do I set up authentication?"}]
-
-response = client.messages.create(
-    model="claude-sonnet-4-20250514", max_tokens=1024, tools=tools, messages=messages,
+history = [{"role": "user", "content": "Explain how pagination and sorting fit together."}]
+response = client.responses.create(
+    model=model, input=history, tools=tools, tool_choice="required",
 )
+if response.status != "completed":
+    raise RuntimeError(f"Response stopped early: {response.status}")
 
-# Handle tool calls
-if response.stop_reason == "tool_use":
-    messages.append({"role": "assistant", "content": response.content})
-    tool_results = []
-    for block in response.content:
-        if block.type != "tool_use":
-            continue
-        try:
-            if block.name != "search_docs":
-                raise ValueError("Unknown tool.")
-            result = search_docs(**block.input)
-            is_error = False
-        except (TypeError, ValueError):
-            result, is_error = "Invalid tool or arguments.", True
-        tool_results.append({
-            "type": "tool_result", "tool_use_id": block.id,
-            "content": result, "is_error": is_error,
-        })
-    # Send every result together, directly after the assistant's tool calls.
-    messages.append({"role": "user", "content": tool_results})
-    response = client.messages.create(
-        model="claude-sonnet-4-20250514", max_tokens=1024,
-        tools=tools, tool_choice={"type": "none"}, messages=messages,
-    )
+# Replay the output, then attach one result to each function call by call_id.
+history.extend(response.output)
+for call in response.output:
+    if call.type != "function_call":
+        continue
+    try:
+        if call.name != "lookup_docs":
+            raise ValueError("Unexpected tool.")
+        output = {"note": docs[json.loads(call.arguments)["topic"]]}
+    except (ValueError, KeyError, TypeError):
+        output = {"error": "Invalid tool or topic."}
+    history.append({
+        "type": "function_call_output",
+        "call_id": call.call_id,
+        "output": json.dumps(output),
+    })
 
-print("\n".join(block.text for block in response.content if block.type == "text"))
+final = client.responses.create(
+    model=model, input=history, tools=tools, tool_choice="none",
+)
+if final.status != "completed" or not final.output_text:
+    raise RuntimeError("The model did not return a final answer.")
+print(final.output_text)
 ```
 
 ## Common Pitfalls

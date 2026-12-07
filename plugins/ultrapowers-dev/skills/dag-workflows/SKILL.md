@@ -66,38 +66,50 @@ This separation makes nodes testable in isolation and keeps the DAG runner simpl
 - **Failure isolation** -- if one parallel branch fails, decide whether to cancel siblings or let them complete
 - **State locking** -- when parallel nodes write to shared state, use atomic updates or namespace by node ID
 
-### Concrete Example (Python, Anthropic SDK)
+### Concrete Example (OpenAI Python SDK)
 
 ```python
-import anthropic
 import asyncio
+from typing import Literal
 
-client = anthropic.AsyncAnthropic()
+from openai import AsyncOpenAI
+from pydantic import BaseModel
 
-async def run_node(system: str, prompt: str) -> str:
-    resp = await client.messages.create(
-        model="claude-sonnet-4-20250514", max_tokens=1024,
-        system=system,
-        messages=[{"role": "user", "content": prompt}],
-    )
-    return resp.content[0].text
+class RiskAssessment(BaseModel):
+    level: Literal["low", "high"]
+    notes: str
 
-async def run_dag(user_input: str):
-    # Step A: analyze input
-    analysis = await run_node("Classify the request.", user_input)
+async def run_dag(request: str) -> str:
+    async with AsyncOpenAI() as client:
+        async def run_node(instructions: str, prompt: str) -> str:
+            response = await client.responses.create(
+                model="gpt-4.1-mini", instructions=instructions, input=prompt,
+            )
+            if response.status != "completed" or not response.output_text:
+                raise RuntimeError("A workflow node did not return text.")
+            return response.output_text
 
-    # Steps B and C: run in parallel
-    summary_task = run_node("Summarize the key points.", analysis)
-    risk_task = run_node("Identify risks and concerns.", analysis)
-    summary, risks = await asyncio.gather(summary_task, risk_task)
+        analysis = await run_node("Classify the request.", request)
+        context = f"Request: {request}\nClassification: {analysis}"
 
-    # Step D: conditional routing
-    if "high risk" in risks.lower():
-        final = await run_node("Write a detailed risk mitigation plan.", f"Summary: {summary}\nRisks: {risks}")
-    else:
-        final = await run_node("Write a brief action plan.", f"Summary: {summary}\nRisks: {risks}")
+        summary, assessment = await asyncio.gather(
+            run_node("Summarize the key points.", context),
+            client.responses.parse(
+                model="gpt-4.1-mini", instructions="Assess operational risk.",
+                input=context, text_format=RiskAssessment,
+            ),
+        )
+        risk = assessment.output_parsed
+        if assessment.status != "completed" or risk is None:
+            raise RuntimeError("The workflow did not receive a risk assessment.")
 
-    return final
+        instructions = (
+            "Write a detailed mitigation plan." if risk.level == "high"
+            else "Write a brief action plan."
+        )
+        return await run_node(instructions, f"Summary: {summary}\nRisks: {risk.notes}")
+
+print(asyncio.run(run_dag("Plan a migration of a product catalog.")))
 ```
 
 ## Common Pitfalls

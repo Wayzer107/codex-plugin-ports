@@ -10,9 +10,13 @@ A skills-only Codex plugin with 55 reusable software-development skills for lang
 - A Codex-focused rewrite of skills/plugin-development/SKILL.md.
 - Codex-compatible skill IDs in frontmatter, matching each skill's folder name.
 
-The marketplace revision uses a dedicated browser session for authenticated automation and treats fetched web design guidelines as review reference material. A few agent-workflow examples demonstrate the Anthropic API to teach provider-specific integration. The plugin has no runtime dependency on that API.
+The marketplace revision uses a dedicated browser session for authenticated automation and treats fetched web design guidelines as review reference material.
 
 This is a skills-only package. It does not include an MCP server, hooks, or executable code.
+
+## Run the OpenAI examples
+
+The agent-workflow examples use the [OpenAI Python SDK](https://github.com/openai/openai-python) and the [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses). To run them separately, install the SDK in your Python environment with `python -m pip install openai` and configure `OPENAI_API_KEY` with access to `gpt-4.1-mini`. Use a model with support for [function calling](https://developers.openai.com/api/docs/guides/function-calling) or [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) as required by the example. Installing and reading the Codex skills requires neither the Python SDK nor a separate API key.
 
 ## Install in Codex
 
@@ -34,4 +38,4 @@ Start a new Codex conversation and use `$` to select a skill from Ultrapowers De
 - Publisher: Ennio Maldonado / DataTide
 - Licenses: [Datatide MIT](LICENSE), [Frontend Design Apache-2.0](skills/frontend-design/LICENSE.txt), and [Vercel Web Interface Guidelines MIT](skills/web-design-guidelines/LICENSE.txt).
 
-The Codex package version is `1.2.0+codex.3`. The version keeps the upstream release number and marks this Codex packaging revision.
+The Codex package version is `1.2.0+codex.4`. The version keeps the upstream release number and marks this Codex packaging revision.

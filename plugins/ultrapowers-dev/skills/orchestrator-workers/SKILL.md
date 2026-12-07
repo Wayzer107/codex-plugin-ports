@@ -61,54 +61,58 @@ The synthesis step is where most orchestrator failures happen. Improve it by:
 2. **Conflict resolution** -- instruct the orchestrator to flag contradictions between workers.
 3. **Weighted aggregation** -- let workers report confidence scores; the orchestrator weighs accordingly.
 
-### Concrete Example (Python, Anthropic SDK)
+### Concrete Example (OpenAI Python SDK)
 
 ```python
-import anthropic
 import json
+from typing import Literal
 
-client = anthropic.Anthropic()
+from openai import OpenAI
+from pydantic import BaseModel
 
-def call_worker(system_prompt: str, task: str) -> str:
-    resp = client.messages.create(
-        model="claude-sonnet-4-20250514", max_tokens=2048,
-        system=system_prompt,
-        messages=[{"role": "user", "content": task}],
-    )
-    return resp.content[0].text
+class Subtask(BaseModel):
+    role: Literal["logic", "readability", "tests"]
+    focus: str
 
-# Provide the diff to review before running this example.
+class ReviewPlan(BaseModel):
+    subtasks: list[Subtask]
+
 diff = "- total = subtotal\n+ total = subtotal + tax"
-
-# Orchestrator decomposes
-plan_resp = client.messages.create(
-    model="claude-sonnet-4-20250514", max_tokens=2048,
-    system="Return a JSON object with a subtasks array. Each item must have a type "
-           "(logic, style, or security) and an instructions string.",
-    messages=[{"role": "user", "content": f"Review this diff:\n{diff}"}],
-)
-plan = json.loads(plan_resp.content[0].text)
-
-# Dispatch to specialized workers
-workers = {
-    "logic": "You are a logic reviewer. Find bugs, edge cases, and incorrect assumptions.",
-    "style": "You are a style reviewer. Check naming, formatting, and readability.",
-    "security": "You are a security reviewer. Find injection, auth, and data exposure risks.",
+roles = {
+    "logic": "Review business logic and edge cases.",
+    "readability": "Review naming and readability.",
+    "tests": "Identify missing tests.",
 }
-results = [
-    {"type": step["type"], "review": call_worker(
-        workers[step["type"]], f"{step['instructions']}\n\nDiff to review:\n{diff}"
-    )}
-    for step in plan["subtasks"]
-]
 
-# Synthesize
-final = client.messages.create(
-    model="claude-sonnet-4-20250514", max_tokens=2048,
-    system="Combine these review findings into a single actionable review. Flag any contradictions.",
-    messages=[{"role": "user", "content": json.dumps(results)}],
-)
-print(final.content[0].text)
+with OpenAI() as client:
+    plan_response = client.responses.parse(
+        model="gpt-4.1-mini",
+        instructions="Plan a review with one to three distinct subtasks.",
+        input=diff, text_format=ReviewPlan,
+    )
+    plan = plan_response.output_parsed
+    if plan_response.status != "completed" or plan is None or not 1 <= len(plan.subtasks) <= 3:
+        raise RuntimeError("The orchestrator did not return a usable review plan.")
+
+    results = []
+    for task in plan.subtasks:
+        review = client.responses.create(
+            model="gpt-4.1-mini", instructions=roles[task.role],
+            input=f"Focus: {task.focus}\nDiff:\n{diff}",
+        )
+        results.append({
+            "role": task.role,
+            "review": review.output_text if review.status == "completed" else "",
+        })
+
+    final = client.responses.create(
+        model="gpt-4.1-mini",
+        instructions="Combine the findings and call out any missing review results.",
+        input=json.dumps(results),
+    )
+    if final.status != "completed" or not final.output_text:
+        raise RuntimeError("The orchestrator did not return a final review.")
+    print(final.output_text)
 ```
 
 ## Common Pitfalls
