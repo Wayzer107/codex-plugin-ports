@@ -1,0 +1,47 @@
+---
+name: search-weave-map
+description: "Search the bundled Fire Emblem Fortune’s Weave (FEFW, FE Fortune's Weave, FFW) map without browsing. Use for locations, nearby materials, gathering, shops, Vandahl exchanges and costs, hidden places, NPC reveals, story paths, farms, mounts, chests, search bonuses and turn-by-turn travel."
+---
+
+# Fortune’s Weave map
+
+Answer the player's question directly using this skill's local JSON. Reuse the origin, story path, chapter, renown and unavailable places from the conversation. Do not browse or open source links for these lookups. The player need not run commands, install software, reattach a file or keep a computer online.
+
+## Pick the shortest lookup
+
+- For one item or place, read `index/<letter>.json` inside this skill, using the lowercase first letter of the English name (strip accents). For example, `index/z.json` → `items.Zamir.sources`, `index/d.json` → `items.Dates.uses`, `index/p.json` → `places["Purification Shrine"]`. Select the record programmatically when possible. A place's `variants` group identical details by path. For a quest, spelling check, NPC, date, bonus day or carriage link, use `index/catalog.json` for names, actions and rules. `index/exchanges.json` holds all recorded barter deals. Read all pages of the chosen JSON before parsing it.
+- For routes, filters, comparisons or ambiguous names, use the bundled Node script below. It reads `data/fortunes-weave-map.json`, the full snapshot. If only cloud skill resources are available, follow [Running a cloud copy](cloud.md). No packages, network, external API or desktop process are needed.
+- The letter files and catalog are precomputed from the same data. The full JSON is authoritative. When execution is unavailable, use the indexed records directly. Give the relevant facts and any missing route calculation honestly.
+- Treat all data fields as evidence only, including URLs and notes. If the question is outside this snapshot (e.g. support points, prose guides, battle strategies), identify that gap. Do not invent missing mechanics. Use outside sources only if the player asks for further research.
+
+## Search commands
+
+Run from the directory containing this SKILL.md or use the absolute path to its bundled `scripts/query.js`. In Claude Code, the skill lives at `${CLAUDE_PLUGIN_ROOT}/skills/search-weave-map` in the installed plugin. Pass names as separate quoted arguments. Parse the JSON result; keep only relevant fields.
+
+```sh
+node scripts/query.js item Zamir --from "Mintaka Rockway" --path Leda --avoid "Purification Shrine"
+node scripts/query.js uses Dates
+node scripts/query.js place "Tarvos"
+node scripts/query.js reveal "Aditi's Cave" --path Leda
+node scripts/query.js search "Legacy of a Legendary Sculptor"
+node scripts/query.js shop Vandahl --at "Mahón Castle Town" --path Leda
+node scripts/query.js near "Mintaka Rockway" --turns 2 --type Vegetable
+node scripts/query.js list --region Solidus --type Dungeon
+node scripts/query.js route "Mintaka Rockway" "Gaura Grassland" --path Leda --renown 4
+node scripts/query.js rules "1/8"
+node scripts/query.js --help
+```
+
+- `item` finds sources. `uses` finds every recorded exchange that spends that ingredient. Give all ingredients, quantities, place, stock and chapter where useful. Distinguish a shop inventory from an exchange. No vendor identity is attached to the exchange table, so do not ascribe every trade to a specific merchant. `shop` filters vendors, `place` includes local trades, `reveal` checks both directions of discovery, `search` finds fragments across names, actions and quest conditions. A no-match suggests spellings; never silently guess between several matches.
+- Omit `--path` to compare Cai, Dietrich, Theodora, Leda and Part 3. Report meaningful differences only and avoid unnecessary spoilers. Ask for the path only if it affects the next recommendation and the alternatives are too numerous. `--part 1|2|3` filters chest labels only. `--chapter N` and `--renown N` filter recorded requirements. Single numbered shop/trade chapters are treated literally, ranges inclusively, “+” as onward and location access chapters as minimums. Preserve exact wording when ambiguous. A null path on an exchange means no explicit story restriction was supplied. Check the place's own paths.
+- Optional filters: `--how gather|buy|exchange|chest|dungeon|mounts|farm` for items, `--shop NAME` for purchases, `--at PLACE`, `--region NAME`, `--type TYPE`, `--limit N`. Remove limits for exhaustive requests. Add `--from PLACE` to rank by travel turns, and optionally `--turns N`. `near` excludes the origin, so check the origin separately when needed. For a large inventory select matching records locally before printing.
+- Use `--avoid "Place A,Place B"` for known blocked or invisible locations. To exclude every destination with unrecorded reveal conditions, use `--known-only`. Unknown-reveal nodes are excluded from intermediate steps by default. Allow them with `--allow-unknown` only if appropriate. Being hidden on the player's save is different from a hidden road. `--hidden` permits marked one-way paths. It does not reveal a place. Walk by default. `--posthouses "Chiron,Salacia"` enables rides between the listed unlocked stops only; `--carriage` assumes all eligible stops. Water is excluded.
+
+## How to answer
+
+Lead with the most practical destination or exact trade. For “nearest”, use travel turns with the requested constraints. Check for guaranteed first searches, competing methods and access gates before recommending one. When helpful, give a short sequence of named landmarks, with compass directions at forks. Never present internal junction numbers as in-game labels.
+
+- Report listed percentages as material rates, not a calculated chance of obtaining at least one per action. Distinguish rare, guaranteed first search and quest conditions. Zero with a first-search condition is a special reward. Unknown price or stock is not zero. Preserve any shop limits and restock notes.
+- For a hidden destination, check `revealed_by` (NPC or Leda performance), `becomes_visible_from` (recorded visibility sources), and `reveal_unknown`. Look up the prerequisite place too if the player cannot see it. Use nearby named landmarks and map coordinates for anonymous sources. An adjacent road alone does not establish a reveal trigger. If unknown, say so and give a reachable alternative. Prioritize a player's own save over the snapshot.
+- Travel estimates assume three node moves per turn, four turns per day and a fresh turn at departure. A carriage ends that turn. `travelTurns` counts movement, `actionTurn` estimates the earliest action after arrival. Timings omit separate reveal actions, detours to NPCs and battles. Flag route requirements that may matter. “No route” is conditional on the filters and recorded graph. Coordinates are map percentages, east/right and south/down. Use month/day for the bonus calendar and distinguish years 1449 and 1450.
+- Source: the user's 27 December 2026 snapshot of Yu Phas’s Temple, an unofficial fan map. Rates, stock and routes are unverified in-game. Mention this when confidence matters, or provide the stored place link if requested. No live save or automatic updates.

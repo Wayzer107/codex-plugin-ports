@@ -1,0 +1,33 @@
+{
+  "author": {
+    "email": "toon.zonneveld@icloud.com",
+    "name": "Toon Zonneveld"
+  },
+  "description": "Search a bundled Fire Emblem: Fortune\u2019s Weave world map for item sources, exchanges, shops, hidden places and routes without browsing.",
+  "interface": {
+    "capabilities": [],
+    "category": "Entertainment",
+    "composerIcon": "./assets/compass.svg",
+    "defaultPrompt": [
+      "Where can I get Zamir near Mintaka Rockway if Purification Shrine is hidden?",
+      "Which exchanges use Dates, and what else does each one cost?",
+      "How do I reveal Aditi\u2019s Cave on Leda\u2019s path?"
+    ],
+    "developerName": "Toon Zonneveld",
+    "displayName": "Fortune\u2019s Weave Map",
+    "logo": "./assets/compass.svg",
+    "longDescription": "Look up item sources, exchange costs, shop stock, reveal conditions and bonus days. Compare story paths or plan a route from a named location. Uses a bundled snapshot of the unofficial Yu Phas\u2019s Temple map supplied by the user. No web lookup, server or game connection required.",
+    "shortDescription": "Find items and plan routes"
+  },
+  "keywords": [
+    "FEFW",
+    "Fortune's Weave",
+    "map",
+    "items",
+    "exchanges",
+    "routes"
+  ],
+  "name": "fortunes-weave-map",
+  "skills": "./skills",
+  "version": "1.0.0"
+}

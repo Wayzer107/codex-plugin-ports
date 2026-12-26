@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "codex-plugin-ports",
-  "description": "Claude Code plugins copied unmodified from anthropics/claude-plugins-official, alongside their Codex ports.",
+  "description": "Claude Code plugins from anthropics/claude-plugins-official and plugins that also support Codex.",
   "owner": {
     "name": "Codex Plugin Ports"
   },
@@ -304,6 +304,12 @@
       },
       "source": "./claude-ports/project-lsp",
       "category": "development"
+    },
+    {
+      "name": "fortunes-weave-map",
+      "description": "Search a bundled Fire Emblem: Fortune’s Weave world map for item sources, exchanges, shops, hidden places and routes without browsing.",
+      "source": "./plugins/fortunes-weave-map",
+      "category": "entertainment"
     }
   ]
 }

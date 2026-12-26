@@ -1,0 +1,6 @@
+interface:
+  display_name: "Fortune’s Weave Map"
+  short_description: "Find items, trades, hidden locations and routes in Fortune’s Weave."
+  default_prompt: "Search the bundled Fortune’s Weave map for the nearest source of Zamir to Mintaka Rockway."
+policy:
+  allow_implicit_invocation: true
