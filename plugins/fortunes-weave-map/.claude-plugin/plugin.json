@@ -1,6 +1,6 @@
 {
   "name": "fortunes-weave-map",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Search a bundled Fire Emblem: Fortune’s Weave world map for item sources, exchanges, shops, hidden places and routes without browsing.",
   "author": {
     "email": "toon.zonneveld@icloud.com",

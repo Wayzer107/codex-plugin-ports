@@ -2,6 +2,8 @@
 
 Search the bundled Fire Emblem: Fortune’s Weave map for item sources, exchange costs, shop stock, hidden locations, and travel routes. Both clients use the same skill and the same 27 December 2026 snapshot of Yu Phas’s Temple, an unofficial fan map. Lookups run offline. Route calculations and filtered queries use Node.js on the agent’s execution host and require no npm dependencies.
 
+The router checks reveal points in travel order. If a shortcut depends on your save, the skill asks one question about up to two places and gives the route available without those unlocks when possible. You can also mention places you have visited, places already visible, or places to avoid.
+
 ## Codex
 
 After adding or refreshing the `codex-plugin-ports` marketplace, run:

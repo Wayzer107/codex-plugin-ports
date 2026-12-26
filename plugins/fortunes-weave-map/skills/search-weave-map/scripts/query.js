@@ -40,7 +40,7 @@ function pick(input, options, kind) {
 }
 function parse(argv) {
   const o={args:[]}, flags=['hidden','carriage','allow-unknown','known-only','help'];
-  const values=['renown','chapter','turns','limit','from','path','region','type','how','shop','at','avoid','posthouses','part'];
+  const values=['renown','chapter','turns','limit','from','path','region','type','how','shop','at','avoid','unlocked','visited','locked','posthouses','part'];
   for(let i=0;i<argv.length;i++){
     const v=argv[i];
     if(!v.startsWith('--')) {o.args.push(v);continue;}
@@ -82,7 +82,7 @@ function status(P,name,story,o) {
   if(!v) return 'absent from this path';
   if(v.access==='Unusable') return 'unusable';
   if(o.avoidSet.has(name)) return 'excluded';
-  if(o['known-only'] && P[name].reveal_unknown && name!==o.from) return 'reveal unknown';
+  if(o['known-only'] && P[name].reveal_unknown && !o.unlocked.has(name)) return 'reveal unknown';
   if(o.renown!=null && v.renown_required>o.renown) return 'requires renown '+v.renown_required;
   if(!chapterOK(v.access,o.chapter,true)) return 'access '+v.access;
   return '';
@@ -98,6 +98,7 @@ function graph(d,o) {
   if(o.carriage||o.posthouses){
     const places=unique(d.carriages.flatMap(c=>[c.a,c.b]));
     const open=o.posthouses?o.posthouses.split(',').map(p=>pick(p,places,'posthouse')):places;
+    for(const name of open) o.unlocked.add(name);
     for(const c of d.carriages) if(open.includes(c.a)&&open.includes(c.b)) {
       const i=d.places[c.a].node, j=d.places[c.b].node;
       adj[i].push({to:j,kind:'carriage',gold:c.gold});
@@ -106,19 +107,31 @@ function graph(d,o) {
   }
   return adj;
 }
+const maxUnlocksToAsk=2;
+
 // A state records the position and the number of moves already made this turn.
 // used=0 means the previous turn has ended (also true before the trip).
 const order=(a,b)=>a.turn-b.turn||a.gold-b.gold||a.steps-b.steps||a.used-b.used;
-function travel(d,adj,o,story){
+// A reveal is permanent along one route. Keep distinct arrivals after a detour
+// to a reveal source, even at the same junction and movement phase.
+function shortestPaths(d,adj,o,blocked,gates,target) {
   const n=d.nodes, cap=d.rules.nodes_per_turn, P=d.places;
-  const blocked=n.map(x=>x.name && status(P,x.name,story,o));
   const start=P[o.from].node;
-  if(blocked[start]) return {error:o.from+' is '+blocked[start],best:[]};
-  const states=n.map(()=>[]), best=[], q=[];
+  const grants=n.map(()=>0n), requires=[];
+  // Each bit represents one destination granted by any of its sources.
+  for(const [index,id] of gates.entries()) {
+    const bit=1n << BigInt(index);
+    requires[id]=bit;
+    for(const source of P[n[id].name].becomes_visible_from) grants[source.node]|=bit;
+  }
+  const phases=BigInt(cap+1);
+  const states=n.map(()=>new Map()), best=[], q=[];
   function offer(v) {
-    const old=states[v.id][v.used];
+    v.reveals=(v.prev?.reveals ?? 0n) | grants[v.id];
+    v.key=v.reveals * phases + BigInt(v.used);
+    const old=states[v.id].get(v.key);
     if(old && order(old,v)<=0) return;
-    states[v.id][v.used]=v;
+    states[v.id].set(v.key,v);
     let lo=0,hi=q.length;
     while(lo<hi) {const mid=(lo+hi)>>1; if(order(q[mid],v)>0)lo=mid+1; else hi=mid;}
     q.splice(lo,0,v);
@@ -126,18 +139,74 @@ function travel(d,adj,o,story){
   offer({id:start,turn:0,used:0,gold:0,steps:0});
   while(q.length){
     const at=q.pop();
-    if(at!==states[at.id][at.used]) continue;
-    if(!best[at.id] || order(at,best[at.id])<0) best[at.id]=at;
-    const name=n[at.id].name;
-    if(at.id!==start && name && P[name].reveal_unknown && !o['allow-unknown']) continue;
+    if(at!==states[at.id].get(at.key)) continue;
+    best[at.id] ??= at;
+    if(at.id===target) break;
     for(const edge of adj[at.id]){
-      if(blocked[edge.to]) continue;
+      if(blocked[edge.to] || (requires[edge.to] && !(at.reveals & requires[edge.to]))) continue;
       const ride=edge.kind==='carriage', fresh=!at.used || (!ride && (at.used>=cap || edge.reset));
       offer({id:edge.to,turn:at.turn+Number(fresh),used:ride?0:(fresh?1:at.used+1),
         gold:at.gold+(edge.gold||0),steps:at.steps+1,prev:at,edge});
     }
   }
-  return {best};
+  return best;
+}
+
+function travel(d,adj,o,story,target) {
+  const {nodes,places}=d;
+  const blocked=nodes.map(x=>x.name && status(places,x.name,story,o));
+  const start=places[o.from].node;
+  if(blocked[start]) return {error:o.from+' is '+blocked[start]};
+  const needsReveal=nodes.map(({name})=>{
+    if(!name || o.unlocked.has(name)) return false;
+    const p=places[name];
+    if(o.locked.has(name)) return true;
+    if(p.becomes_visible_from.some(src=>o.visited.has(src.node))) return false;
+    if(p.reveal_unknown && o['allow-unknown']) return false;
+    return p.reveal_unknown || p.becomes_visible_from.length>0 || p.revealed_by.length>0;
+  });
+
+  function missing(state) {
+    const route=[], seen=new Set(), pending=[];
+    for(let v=state;v;v=v.prev) route.push(v.id);
+    for(const id of route.reverse()) {
+      if(needsReveal[id] && !seen.has(id)) {
+        const sources=places[nodes[id].name].becomes_visible_from;
+        if(!sources.some(src=>seen.has(src.node))) pending.push(id);
+      }
+      seen.add(id);
+    }
+    return pending;
+  }
+
+  // Start with a lower bound. Only track prerequisites violated by a candidate
+  // path. Once the shortest candidate is valid, no valid path can beat it.
+  const cache=new Map();
+  function find(id,gates) {
+    const key=gates.join(',');
+    if(!cache.has(key)) cache.set(key,shortestPaths(d,adj,o,blocked,gates,target));
+    return cache.get(key)[id];
+  }
+  function routeTo(id) {
+    const gates=[];
+    let shortcut;
+    while(true) {
+      const state=find(id,gates);
+      if(!state || (o.turns!=null && state.turn>o.turns)) return {shortcut,overLimit:!!state};
+      const pending=missing(state);
+      if(!pending.length) return {state,shortcut};
+      const locked=pending.find(node=>o.locked.has(nodes[node].name));
+      const shorterQuestion=shortcut?.places.length>maxUnlocksToAsk && pending.length<=maxUnlocksToAsk;
+      if(locked===undefined && (!shortcut || shorterQuestion)) {
+        shortcut={travelTurns:state.turn,places:pending.map(node=>nodes[node].name)};
+      }
+      const gate=locked ?? pending[0];
+      // A talk/performance or an undocumented reveal cannot be earned by walking.
+      if(!places[nodes[gate].name].becomes_visible_from.length && id===gate) return {shortcut};
+      gates.push(gate);
+    }
+  }
+  return {routeTo};
 }
 function itinerary(d,story,state,detail) {
   const route=[],gates=[],unknown=[],special=[],legs=[];
@@ -169,7 +238,7 @@ function consult(d,argv) {
   const kinds=unique(Object.values(P).flatMap(p=>Object.values(p.paths).flatMap(v=>v.types)));
   const vendors=unique(Object.values(P).flatMap(p=>(p.shops||[]).map(r=>r.shop)));
   if(o.help||!cmd) return {commands:['search NAME','item ITEM','uses INGREDIENT','place PLACE','reveal PLACE','route START END','near PLACE','list','shop VENDOR','rules [TERM or M/D]'],
-    filters:['--path NAME','--chapter N','--renown N','--part N (chests)','--region NAME','--type TYPE','--at PLACE','--shop VENDOR','--how METHOD','--from PLACE','--turns N','--avoid A,B','--known-only','--hidden','--carriage','--posthouses A,B','--allow-unknown','--limit N'],
+    filters:['--path NAME','--chapter N','--renown N','--part N (chests)','--region NAME','--type TYPE','--at PLACE','--shop VENDOR','--how METHOD','--from PLACE','--turns N','--avoid A,B','--unlocked A,B','--visited A,B','--locked A,B','--known-only','--hidden','--carriage','--posthouses A,B','--allow-unknown','--limit N'],
     stories,kinds,vendors};
   if(cmd==='rules'){
     if(!term) return d.rules;
@@ -201,11 +270,19 @@ function consult(d,argv) {
   if(o.type) o.type=pick(o.type,kinds,'place type');
   if(o.how) o.how=pick(o.how,unique(Object.values(I).flat().map(r=>r.how)),'source type');
   if(o.how&&o.shop&&o.how!=='buy') throw Error('A shop filter requires buy.');
-  o.avoidSet=new Set(o.avoid?o.avoid.split(',').map(place):[]);
+  const placeList=value=>value?value.split(',').map(place):[];
+  o.avoidSet=new Set(placeList(o.avoid));
+  const visited=placeList(o.visited);
+  o.visited=new Set(visited.map(name=>P[name].node));
+  o.unlocked=new Set([...placeList(o.unlocked),...visited,o.from]);
+  o.locked=new Set(placeList(o.locked));
   const target=cmd==='route'?place(args[1]):['place','reveal'].includes(cmd)?place(term):null;
   const item=['item','uses'].includes(cmd)?pick(term,items,'item'):null;
   const adj=o.from?graph(d,o):null, trades=tradeRows(P);
-  const output=[],excluded=[],failures=[];
+  for(const name of o.locked) {
+    if(o.unlocked.has(name)) throw Error(name+' cannot be both locked and unlocked.');
+  }
+  const output=[],excluded=[],failures=[],checks=[];
   const selected=cmd==='uses'?trades.filter(r=>r.cost.some(c=>c.item===item)):
     cmd==='item'?I[item]:cmd==='shop'?names.flatMap(place=>(P[place].shops||[]).map(r=>({place,...r}))):
     target?[{place:target}]:names.map(place=>({place}));
@@ -217,7 +294,7 @@ function consult(d,argv) {
     return clean({item:r.item,shop:r.shop,stock:r.stock,gold:r.gold,note:r.note||undefined});
   }
   for(const story of paths){
-    const reach=adj?travel(d,adj,o,story):null;
+    const reach=adj?travel(d,adj,o,story,P[target]?.node):null;
     if(reach?.error){failures.push({path:story,reason:reach.error});continue;}
     const allows=r=>!r.paths||r.paths.includes(story);
     for(const r of selected){
@@ -232,13 +309,23 @@ function consult(d,argv) {
       if(o.shop && r.shop!==o.shop && !['place','list','near'].includes(cmd)) continue;
       if(o.how && r.how!==o.how) continue;
       if(cmd==='near'&&name===o.from) continue;
-      const state=reach?.best[p.node];
+      let shops;
+      if(cmd==='near'||cmd==='list') {
+        shops=unique((p.shops||[]).filter(r=>allows(r)&&eligible(r)).map(s=>s.shop));
+        if(o.shop&&!shops.includes(o.shop)) continue;
+      }
+      if(cmd==='item' && r.how==='chest' && o.part && !v.chests?.['Part '+o.part]?.includes(item)) continue;
+      const {state,shortcut,overLimit}=reach?.routeTo(p.node) || {};
+      if(shortcut && (!state || shortcut.travelTurns<state.turn)) {
+        checks.push({destination:name,path:story,...shortcut});
+      }
       if(reach&&!state){
-        if(target) failures.push({path:story,reason:'No route under selected travel rules'});
-        if(item) excluded.push({place:name,path:story,reason:'No route under selected travel rules'});
+        if(overLimit && !shortcut) continue;
+        const reason=shortcut?'Conditional route requires prior unlocks: '+shortcut.places.join(', '):'No route under selected travel rules';
+        if(target) failures.push({path:story,reason});
+        if(item) excluded.push({place:name,path:story,reason});
         continue;
       }
-      if(state&&o.turns!=null&&state.turn>o.turns) continue;
       const row=clean({path:story,place:name,region:p.region,gate:gateInfo(p,story)||undefined,
         unknownReveal:p.reveal_unknown||undefined,
         trip:state?itinerary(d,story,state,!!target):undefined});
@@ -246,7 +333,6 @@ function consult(d,argv) {
         const {place:unused,path:ignored,...source}=r;
         if(r.how==='chest'){
           source.chestParts=Object.entries(v.chests||{}).filter(([,xs])=>xs.includes(item)).map(([k])=>k);
-          if(o.part&&!source.chestParts.includes('Part '+o.part)) continue;
         }
         if(r.how==='exchange'){
           const match=p.exchanges.find(t=>t.item===item && t.when===r.when && JSON.stringify(t.cost)===JSON.stringify(r.cost));
@@ -287,8 +373,6 @@ function consult(d,argv) {
         if(v.gather) row.gather=v.gather;
         if(v.farm) row.farm=v.farm;
         if(v.mounts) row.mounts=v.mounts;
-        const shops=unique((p.shops||[]).filter(r=>allows(r)&&eligible(r)).map(s=>s.shop));
-        if(o.shop&&!shops.includes(o.shop)) continue;
         if(shops.length) row.shops=shops;
       }
       output.push(row);
@@ -300,7 +384,11 @@ function consult(d,argv) {
     (a.trip?.edges||0)-(b.trip?.edges||0) ||
     Number(!!b.guaranteed_first_search)-Number(!!a.guaranteed_first_search) ||
     (b.percent||0)-(a.percent||0) || a.place.localeCompare(b.place));
-  return clean({query:cmd,item:item||undefined,origin:o.from,stories:paths,
+  // Ask about one competitive shortcut, never every location in a list.
+  const unlockCheck=checks.filter(check=>check.places.length<=maxUnlocksToAsk &&
+    (!matches.length || check.travelTurns<matches[0].trip.travelTurns))
+    .sort((a,b)=>a.travelTurns-b.travelTurns || a.places.length-b.places.length)[0];
+  return clean({query:cmd,unlockCheck,item:item||undefined,origin:o.from,stories:paths,
     transport:adj?{hiddenPaths:!!o.hidden,carriage:o.posthouses||!!o.carriage,water:false}:undefined,
     count:matches.length,results:o.limit?matches.slice(0,o.limit):matches,
     truncated:matches.length>o.limit||undefined,
