@@ -109,3 +109,103 @@ test("confirm an unknown intermediate unlock before taking a shortcut", () => {
   assert.ok(stops(confirmed).includes("Northern Passage"));
   assert.equal(confirmed.results[0].trip.travelTurns, uncertain.unlockCheck.travelTurns);
 });
+
+test("Tarvos to the Storehouse distinguishes walking, exploring, and a known shortcut", () => {
+  const request = ["route", "Tarvos", "Unmanned Storehouse"];
+  const { results, unlockCheck } = query(...request);
+  const { trip } = results[0];
+  assert.equal(trip.travelTurns, 5);
+  assert.deepEqual(trip.dungeonStops, [{ place: "Corroios Fort Ruins", turn: 5 }]);
+  assert.deepEqual(trip.ifExploring, { travelTurns: 6, actionTurn: 6 });
+  const exploring = query(...request, "--explore-dungeons").results[0].trip;
+  assert.equal(exploring.travelTurns, 6);
+  assert.match(exploring.turns[4].at(-1), /Corroios Fort Ruins$/);
+  assert.match(exploring.turns[5][1], /Unmanned Storehouse$/);
+  assert.equal(unlockCheck.travelTurns, 2);
+  const shortcut = query(...request, "--explore-dungeons", "--unlocked", "Unmanned Storehouse");
+  assert.equal(shortcut.results[0].trip.travelTurns, 2);
+  assert.equal(shortcut.results[0].trip.dungeonStops, undefined);
+});
+
+test("dungeon estimates respect turn boundaries, origins and final actions", () => {
+  const route = query("route", lake, grassland).results[0].trip;
+  assert.deepEqual(route.dungeonStops, [{ place: mine, turn: 6 }]);
+  assert.equal(route.ifExploring.travelTurns, route.travelTurns);
+  const fromMine = query("route", mine, grassland, "--explore-dungeons").results[0].trip;
+  assert.equal(fromMine.travelTurns, 1);
+  assert.equal(fromMine.dungeonStops, undefined);
+  const toMine = query("route", "Granada Fort Ruins", mine, "--explore-dungeons").results[0].trip;
+  assert.equal(toMine.actionTurn, 1);
+  assert.equal(toMine.dungeonStops, undefined);
+  const multiple = query("route", "Gorbea Stronghold Ruins", "Ruins of Megrez").results[0].trip;
+  assert.equal(multiple.dungeonStops.length, 2);
+  assert.equal(multiple.ifExploring.travelTurns, multiple.travelTurns + 1);
+});
+
+test("planning for exploration reroutes and filters nearby sources before ranking", () => {
+  const request = ["route", "Dagsion", "Fort Hecatoncheires"];
+  const normal = query(...request);
+  const planned = query(...request, "--explore-dungeons");
+  assert.ok(planned.results[0].trip.travelTurns < normal.results[0].trip.ifExploring.travelTurns);
+  assert.ok(!stops(planned).includes("Rubess Forest"));
+
+  const near = ["near", "Granada Fort Ruins", "--turns", "1", "--at", grassland];
+  assert.equal(query(...near).count, 1);
+  assert.equal(query(...near, "--explore-dungeons").count, 0);
+  const zamir = query("item", "Zamir", "--from", "Granada Fort Ruins", "--explore-dungeons");
+  assert.equal(zamir.results[0].trip.travelTurns, 2);
+});
+
+test("a conditional carriage route includes the transfers and fare", () => {
+  const options = ["--posthouses", "Aragona,West Amalthea", "--posthouses", "Salacia"];
+  const { unlockCheck } = query("item", "Cadam", "--from", "Tarvos", ...options);
+  assert.deepEqual(unlockCheck.places, ["Moonwatch Pass"]);
+  assert.deepEqual(unlockCheck.rides.map(ride => ride.to), ["West Amalthea Posthouse", "Salacia Posthouse"]);
+  assert.equal(unlockCheck.gold, 500);
+  const confirmed = query("route", "Tarvos", "Moonwatch Pass", ...options, "--unlocked", "Moonwatch Pass");
+  const { trip } = confirmed.results[0];
+  assert.equal(trip.travelTurns, unlockCheck.travelTurns);
+  assert.deepEqual(trip.rides, unlockCheck.rides);
+  assert.equal(trip.gold, unlockCheck.gold);
+});
+
+test("carriage availability respects locked stops, story availability and explicit stop lists", () => {
+  const station = "Salacia Posthouse";
+  const trip = query("route", station, "Chiron Posthouse", "--carriage", "--locked", "Cartodo Posthouse");
+  assert.equal(trip.results[0].trip.actionTurn, 2);
+  const cai = consult(map, ["place", station, "--path", "Cai"]).results[0];
+  assert.ok(!cai.carriages.some(link => link.to === "Chiron Posthouse"));
+  const links = query("place", station, "--posthouses", "Salacia,Callisto").results[0].carriages;
+  assert.deepEqual(links, [{ to: "Callisto Posthouse", gold: 100 }]);
+});
+
+test("reveal lookup keeps the trigger even when the approach is blocked", () => {
+  const result = query("reveal", mine, "--from", lake, "--avoid", "Granada Fort Ruins", "--avoid", grassland);
+  assert.equal(result.results[0].trip, undefined);
+  assert.equal(result.results[0].visibleFrom[0].blocked, "excluded");
+  const { revealsHere } = query("reveal", mine).results[0];
+  assert.ok(revealsHere.some(r => r.method === "visit" && r.target === grassland));
+  assert.ok(result.unavailable.length);
+  assert.equal(result.unlockCheck, undefined);
+});
+
+test("story-specific search and reveals reject unavailable NPCs and cross-path actions", () => {
+  assert.deepEqual(query("search", "Kira").actions, []);
+  assert.deepEqual(query("reveal", "Masked Woods").results[0].actions, []);
+  const cai = consult(map, ["search", "Kira", "--path", "Cai"]);
+  assert.deepEqual(cai.actions[0].paths, ["Cai"]);
+  assert.deepEqual(consult(map, ["search", "Ancient Tower", "--path", "Cai"]).places, []);
+  const tower = ["reveal", "Ancient Tower of Ash"];
+  assert.equal(query(...tower).results[0].actions[0].at, "Breston");
+  assert.equal(consult(map, [...tower, "--path", "Part 3"]).results[0].unknownReveal, true);
+  assert.equal(consult(map, [...tower, "--path", "Part 3", "--known-only"]).count, 0);
+});
+
+test("place inventories collapse exact duplicates and calendar lookups accept padded dates", () => {
+  const { shops } = query("place", "Alecto", "--shop", "Armory").results[0];
+  const swords = shops.filter(r => r.item === "Iron Sword");
+  assert.equal(swords.length, 1);
+  assert.equal(swords[0].stock, 1);
+  assert.deepEqual(query("rules", "01/08"), query("rules", "1/8"));
+  assert.equal(query("rules", "01/08").bonusDays.length, 2);
+});

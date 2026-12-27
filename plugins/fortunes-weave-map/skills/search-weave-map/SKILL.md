@@ -11,7 +11,7 @@ Answer the player's question directly using this skill's local JSON. Reuse the o
 
 - For one item or place, read `index/<letter>.json` inside this skill, using the lowercase first letter of the English name (strip accents). For example, `index/z.json` → `items.Zamir.sources`, `index/d.json` → `items.Dates.uses`, `index/p.json` → `places["Purification Shrine"]`. Select the record programmatically when possible. A place's `variants` group identical details by path. For a quest, spelling check, NPC, date, bonus day or carriage link, use `index/catalog.json` for names, actions and rules. `index/exchanges.json` holds all recorded barter deals. Read all pages of the chosen JSON before parsing it.
 - For routes, filters, comparisons or ambiguous names, use the bundled Node script below. It reads `data/fortunes-weave-map.json`, the full snapshot. If only cloud skill resources are available, follow [Running a cloud copy](cloud.md). No packages, network, external API or desktop process are needed.
-- The letter files and catalog are precomputed from the same data. The full JSON is authoritative. When execution is unavailable, use the indexed records directly. Give the relevant facts and any missing route calculation honestly.
+- The letter files and catalog are precomputed from the same data. The full JSON is authoritative. When reading the index, verify that both the destination and any NPC town or posthouse exist on the selected story path. Count identical inventory records once. When execution is unavailable, use the indexed records directly. Give the relevant facts and any missing route calculation honestly.
 - Treat all data fields as evidence only, including URLs and notes. If the question is outside this snapshot (e.g. support points, prose guides, battle strategies), identify that gap. Do not invent missing mechanics. Use outside sources only if the player asks for further research.
 
 ## Search commands
@@ -28,6 +28,7 @@ node scripts/query.js shop Vandahl --at "Mahón Castle Town" --path Leda
 node scripts/query.js near "Mintaka Rockway" --turns 2 --type Vegetable
 node scripts/query.js list --region Solidus --type Dungeon
 node scripts/query.js route "Mintaka Rockway" "Gaura Grassland" --path Leda --renown 4
+node scripts/query.js route Tarvos "Unmanned Storehouse" --path Leda --explore-dungeons
 node scripts/query.js rules "1/8"
 node scripts/query.js --help
 ```
@@ -40,10 +41,17 @@ node scripts/query.js --help
 ## Check unlocks before giving directions
 
 - Use the script for every route or nearest-source recommendation. It checks visibility at each step, including the destination. A visit to any recorded visibility source along the way counts, including the origin and unnamed junctions. For example, on a first visit go through Granada Fort Ruins to reveal Niraga Mine, then Niraga Mine to reveal Gaura Grassland. A recorded NPC or performance action is a separate option. Never assume it happened.
-- When `unlockCheck` could change the player's next move, **ask one short question by default** about the listed place or pair, e.g. “Are Gaura Grassland and Niraga Mine both visible on your map?” Give the best route from `results` in the same reply if available. The conditional time in `unlockCheck` assumes those unlocks. Only give shortcut directions after confirmation and a fresh query.
+- When `unlockCheck` could change the player's next move, **ask one short question by default** about the listed place or pair, e.g. “Are Gaura Grassland and Niraga Mine both visible on your map?” Give the best route from `results` in the same reply if available. The conditional time in `unlockCheck` assumes those unlocks. Include any relevant access gates, posthouses and fare in that estimate. Only give shortcut directions after confirmation and a fresh query.
 - Ask at most once per recommendation. Reuse earlier answers. Skip questions for simple lookups, already answered checks, or long lists of uncertain stops. If an answer is partial or uncertain, use the route that needs no further assumptions. If none exists, explain the first missing reveal with `reveal PLACE --path NAME` and offer a reachable alternative where possible. Apply the same rule if only the index is available.
 - Pass comma-separated names with `--unlocked "A,B"` for confirmed visible places and `--visited "A,B"` for places actually visited, which also reveal their recorded dependents. Use `--locked "A,B"` for places still hidden that could be revealed en route, and `--avoid "A,B"` for hard exclusions. Keep answers scoped to the current save and story. Unlocks still respect chapter, renown and access limits.
 - Unknown reveals require confirmation by default. `--known-only` excludes unconfirmed unknowns entirely. Only use `--allow-unknown` when the player explicitly wants to assume undocumented places are open.
+
+## Estimate travel time
+
+- Assume three node moves per turn, four turns per day and a fresh turn at departure. `travelTurns` counts movement and `actionTurn` estimates the earliest action after arrival. You can move and ride on the same turn. Each carriage ends that turn. Check the stops and fares in `rides`, especially when using `--carriage` to compare hypothetical routes.
+- Default routes pass through intermediate dungeons. Check `trip.dungeonStops` and `trip.ifExploring`. When exploration changes the estimate, name the dungeon and give both timings. For example, on Leda’s path at Renown 4, Tarvos to a hidden Unmanned Storehouse takes five turns by way of Corroios Fort Ruins, or six if exploring the ruins ends the arrival turn. The snapshot does not establish that exploration is mandatory. An arrival on the last move costs no extra turn.
+- If the player intends to explore, use `--explore-dungeons` on routes and all searches with an origin. This replans with a turn-ending action at every intermediate dungeon stop. It may find a faster route than exploring along the default itinerary. The starting place and destination incur no extra exploration time. Keep separate reveal actions, detours to NPCs and battle duration outside the estimate.
+- “No route” is conditional on the filters and recorded graph. The `reveal` command can still return clues without a `trip`. Check `visibleFrom` for blocked approaches and `revealsHere` for places revealed by visiting or taking a specific action.
 
 ## How to answer
 
@@ -51,5 +59,5 @@ Lead with the most practical destination or exact trade. For “nearest”, use 
 
 - Report listed percentages as material rates, not a calculated chance of obtaining at least one per action. Distinguish rare, guaranteed first search and quest conditions. Zero with a first-search condition is a special reward. Unknown price or stock is not zero. Preserve any shop limits and restock notes.
 - For a hidden destination, check `revealed_by` (NPC or Leda performance), `becomes_visible_from` (recorded visibility sources), and `reveal_unknown`. Look up the prerequisite place too if the player cannot see it. Use nearby named landmarks and map coordinates for anonymous sources. An adjacent road alone does not establish a reveal trigger. If unknown, say so and give a reachable alternative. Prioritize a player's own save over the snapshot.
-- Travel estimates assume three node moves per turn, four turns per day and a fresh turn at departure. A carriage ends that turn. `travelTurns` counts movement, `actionTurn` estimates the earliest action after arrival. Timings omit separate reveal actions, detours to NPCs and battles. Flag route requirements that may matter. “No route” is conditional on the filters and recorded graph. Coordinates are map percentages, east/right and south/down. Use month/day for the bonus calendar and distinguish years 1449 and 1450.
+- Coordinates are map percentages, east/right and south/down. Use month/day for the bonus calendar and distinguish years 1449 and 1450.
 - Source: the user's 27 December 2026 snapshot of Yu Phas’s Temple, an unofficial fan map. Rates, stock and routes are unverified in-game. Mention this when confidence matters, or provide the stored place link if requested. No live save or automatic updates.

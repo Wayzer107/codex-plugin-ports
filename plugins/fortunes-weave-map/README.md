@@ -4,6 +4,8 @@ Search the bundled Fire Emblem: Fortune’s Weave map for item sources, exchange
 
 The router checks reveal points in travel order. If a shortcut depends on your save, the skill asks one question about up to two places and gives the route available without those unlocks when possible. You can also mention places you have visited, places already visible, or places to avoid.
 
+The default estimate assumes you pass through intermediate dungeons. When exploring would delay you, the skill also shows the timing if each exploration ends that turn. Ask it to plan for exploration to recalculate the route, nearby places and item rankings with those stops. The map does not establish whether entering a dungeon forces exploration.
+
 ## Codex
 
 After adding or refreshing the `codex-plugin-ports` marketplace, run:
